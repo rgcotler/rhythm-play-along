@@ -30,6 +30,8 @@ export async function fromFile(file){
   if(f.app!=='rhythm-play-along'||!Array.isArray(f.data?.project?.patterns)||!f.data.project.patterns.length) throw new Error('not a play-along');
   const data=f.data; delete data.site; delete data.gradient; delete data.siteType;
   for(const k of Object.keys(data.art||{})) if(data.art[k]&&!String(data.art[k].src).startsWith('data:image/')) data.art[k]=null;
+  for(const [k,v] of Object.entries(data.icons?.pics||{})) if(!String(v).startsWith('data:image/')) delete data.icons.pics[k];
+  if(data.icons&&!data.icons.pics) data.icons.pics={};
   const song=!f.song?null:f.song.demo?{demo:true}:{name:String(f.song.name),bytes:fromBase64(f.song.base64)};
   return {name:String(f.name||'Play-along').slice(0,80),data,song};
 }

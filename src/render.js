@@ -1,5 +1,6 @@
 import {SYMBOLS,unitsOf,segAt,eventAt,kindOf,isMeasure,measureNo,barsOf,lineOf,isPause} from './core.js';
 import {familyFor,weightFor} from './fonts.js';
+import {drawIcon} from './icons.js';
 export const FONT='"Glacial Indifference", "Century Gothic", sans-serif';
 function rr(c,x,y,w,h,r){ r=Math.min(r,w/2,h/2); c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 function head(c,x,y,filled,ink,s=1){ c.save(); c.translate(x,y); c.rotate(-20*Math.PI/180); c.beginPath(); c.ellipse(0,0,14*s,10*s,0,0,2*Math.PI); if(filled){c.fillStyle=ink;c.fill();}else{c.strokeStyle=ink;c.lineWidth=3.5*s;c.stroke();} c.restore(); }
@@ -10,6 +11,7 @@ function flag(c,x,y,ink){ c.fillStyle=ink; c.beginPath(); c.moveTo(x,y); c.bezie
 const QUARTER_REST=[[49.3,24.0],[48.8,25.0],[48.5,26.1],[50.0,27.7],[52.7,31.7],[54.7,35.6],[55.6,38.2],[55.7,38.9],[56.0,39.4],[56.6,42.1],[57.1,45.6],[57.1,51.2],[56.6,54.1],[55.9,56.6],[55.7,56.9],[55.1,58.7],[53.0,62.8],[51.2,65.3],[49.5,67.4],[46.4,70.5],[44.3,72.2],[44.1,72.7],[46.7,75.5],[60.8,90.2],[61.0,90.7],[60.6,90.9],[59.6,90.6],[58.8,90.6],[57.5,90.3],[52.9,90.3],[50.7,90.6],[47.9,91.6],[46.6,92.4],[45.1,93.7],[43.9,95.4],[42.9,97.8],[42.7,100.8],[43.2,103.5],[44.0,105.5],[44.9,107.2],[46.7,109.7],[50.9,114.2],[53.6,116.5],[57.6,119.5],[58.5,119.9],[58.5,119.6],[57.3,117.8],[55.6,114.2],[55.5,113.6],[55.1,113.0],[54.6,111.3],[54.1,108.2],[54.1,106.1],[54.3,104.6],[55.1,102.6],[56.4,100.9],[57.7,100.1],[59.0,99.6],[60.7,99.3],[62.8,99.3],[65.3,99.6],[69.1,100.5],[74.9,102.6],[76.4,103.3],[76.8,103.3],[77.2,102.8],[77.1,102.4],[73.9,99.1],[70.0,94.8],[67.3,91.1],[64.9,87.5],[64.4,86.5],[64.1,86.2],[63.0,84.1],[61.6,81.0],[60.8,78.8],[59.9,74.7],[59.9,70.8],[60.6,67.1],[61.5,64.4],[63.3,60.9],[65.2,58.2],[68.8,54.7],[72.1,52.4],[75.1,50.7],[50.0,24.3]];
 // Draws one rhythm symbol in a 120x130 box fitted into (x,y,w,h). note = highlighted note index or null.
 export function glyph(c,type,x,y,w,h,note,col){
+  if(col.icons) return drawIcon(c,type,x,y,w,h,note,col,SYMBOLS[type].notes);
   const s=Math.max(.05,Math.min(w/120,h/130)), ink=col.ink, hi=col.highlight, on=note!==null&&note!==undefined;
   c.save(); c.translate(x+(w-120*s)/2,y+(h-130*s)/2); c.scale(s,s);
   if(type==='quarter'||type==='half'){ ring(c,28,14,64,112,on,hi); head(c,52,108,type==='quarter',ink); stem(c,64,108,28,5,ink); }
@@ -63,7 +65,7 @@ export function drawFrame(c,m){
   if(show.info){
     const total=items.filter(isMeasure).length;
     const s = m.awaiting?'Get ready…' : waiting?'Waiting for start delay…' : seg.kind==='pickup'?'Pickup' : seg.kind==='wait'?'Get ready…' : seg.kind==='dance'?'Time to move!' :
-      `Rhythm ${measureNo(items,seg.pattern)} of ${total}  ·  Repeat ${seg.repeat+1} of ${items[seg.pattern].repeats}`;
+      `${k.icons?'Pattern':'Rhythm'} ${measureNo(items,seg.pattern)} of ${total}  ·  Repeat ${seg.repeat+1} of ${items[seg.pattern].repeats}`;
     say('info',s,640,104,26,k.subtitle,{max:1180});
   }
   const badges=[]; if(show.bpm) badges.push([`${seg.bpm} BPM`,k.bpmBg,k.bpmText]); if(show.delay) badges.push([`Delay ${p.delay.toFixed(2)}s`,k.delayBg,k.delayText]);

@@ -3,6 +3,7 @@ import {CORNERS,STICKERS,artList,readImage} from './art.js';
 import {drawFrame,glyph,FONT} from './render.js';
 import {PARTS,typeOf,videoType,FONTS,fontById,familyFor,weightFor,uploaded,restoreFonts,addFont,removeFont} from './fonts.js';
 import {listSaved,getSaved,putSaved,deleteSaved,getSong,setSong,dataOf,markOf,toFile,fromFile} from './projects.js';
+import {PIC_SLOTS,iconSet,whenLoaded} from './icons.js';
 import {Player,makeDemo} from './audio.js';
 import {exportVideo} from './export.js';
 import {SITE_FIELDS,VIDEO_FIELDS,SITE_PRESETS,VIDEO_PRESETS,withDancer} from './themes.js';
@@ -18,7 +19,7 @@ const defaults=()=>({
     patterns:[newPattern(['quarter','quarter','eighths','quarter'],4,'f'),newPattern(['half','eighths','quarter'],2,'mf'),newPattern(['quarterRest','halfRest','eighths'],2,'p')]},
   site:{...SITE_PRESETS.Original}, video:{...VIDEO_PRESETS.Original}, gradient:true,
   show:{title:true,info:true,bpm:true,delay:false,beats:true,next:true,progress:true},
-  art:{tl:null,tr:null,bl:null,br:null}, titleFont:'glacial', volume:.8, filename:'rhythm-play-along', height:720,
+  art:{tl:null,tr:null,bl:null,br:null}, icons:{on:false,pics:{}}, titleFont:'glacial', volume:.8, filename:'rhythm-play-along', height:720,
 });
 let S=defaults();
 try{ const raw=JSON.parse(localStorage.getItem(STORE)); if(raw&&raw.project) S={...S,...raw,project:{...S.project,...raw.project},site:{...S.site,...raw.site},video:{...S.video,...withDancer(raw.video)},show:{...S.show,...raw.show},art:{...S.art,...raw.art}}; }catch{}
@@ -160,12 +161,13 @@ function initSaved(){
 }
 
 /* ---------- drawing ---------- */
-function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:{...S.video},show:{...S.show},art:artList(S.art),type:videoType(S)}; }
+const videoColors=()=>({...S.video,icons:iconSet(S.icons)});
+function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:videoColors(),show:{...S.show},art:artList(S.art),type:videoType(S)}; }
 const screen=$('screen'), sctx=screen.getContext('2d',{alpha:false});
 let lastSeg=-2,lastKey='';
 function paint(){
   const t=player.visualPosition(), p=S.project, idle=player.status==='stopped'&&player.pos===0;
-  drawFrame(sctx,{project:p,tl,time:t,colors:S.video,show:S.show,art:artList(S.art),type:videoType(S),focusSeg:idle?segIndexFor(selected):null,awaiting:player.status==='awaiting'});
+  drawFrame(sctx,{project:p,tl,time:t,colors:videoColors(),show:S.show,art:artList(S.art),type:videoType(S),focusSeg:idle?segIndexFor(selected):null,awaiting:player.status==='awaiting'});
   const end=player.end(); $('clock').textContent=`${fmt(t)} / ${fmt(end)}`; $('ms').textContent=Math.round((player.status==='awaiting'?player.songClock():t)*1000).toLocaleString()+' ms';
   $('head').style.left=(end?100*t/end:0)+'%'; $('done').style.width=$('head').style.left;
   $('timeline').setAttribute('aria-valuenow',t.toFixed(1)); $('timeline').setAttribute('aria-valuemax',end.toFixed(1)); $('timeline').setAttribute('aria-valuetext',fmt(t));
@@ -180,7 +182,7 @@ function canvasGlyph(type,w,h,note,colors){
   const cv=el('canvas',{width:w*2,height:h*2,style:`width:100%;max-width:${w}px;height:auto`,'aria-hidden':'true'}); const c=cv.getContext('2d'); c.scale(2,2);
   glyph(c,type,0,0,w,h,note,colors); return cv;
 }
-const editColors=()=>({ink:S.site.ink,highlight:S.site.select,restLine:S.site.muted});
+const editColors=()=>({ink:S.site.ink,highlight:S.site.select,restLine:S.site.muted,icons:iconSet(S.icons)});
 // Elements are only rebuilt when their content changes, so a click is never lost to a redraw
 // (for example when leaving a number box triggers an update just as you press a button).
 const stamps=new Map();
@@ -191,10 +193,11 @@ function drawPalette(){
     box.append(el('button',{class:'sym','data-type':type,onclick:()=>{ if(slotSel!==null) return place(slotSel%100,type,Math.floor(slotSel/100)); armed=armed===type?null:type; refresh(); }},
       el('canvas',{width:140,height:152,style:'width:100%;max-width:70px;height:auto','aria-hidden':'true'}), el('span',{},s.label), el('small',{},s.units===8?'2 beats':s.units===2?'½ beat':s.units===1?'¼ beat':'1 beat')));
   }
-  const colors=editColors();
+  const colors=editColors(), pictureNames={quarter:'1 sound',eighths:'2 sounds',sixteenths:'4 sounds',half:'Long sound',quarterRest:'Quiet beat',halfRest:'2 quiet beats',eighth:'Short sound',eighthRest:'Short quiet',sixteenth:'Tiny sound',sixteenthRest:'Tiny quiet'};
   for(const b of box.children){
     const type=b.dataset.type, s=SYMBOLS[type];
     b.hidden=!!s.pickupOnly&&!isPickSel();
+    b.querySelector('span').textContent=colors.icons?pictureNames[type]:s.label;
     b.disabled=locked||(isPickSel()&&s.units>unitsNow());
     b.setAttribute('aria-pressed',String(armed===type));
     const cv=b.firstChild;
@@ -214,7 +217,7 @@ function drawBoard(ev,playBar=0){
     line.slots.forEach((type,i)=>{
       const act=ev&&playBar===bar&&ev.slot===i, one=SYMBOLS[type].notes===1, id=bar*100+i;
       row.append(el('button',{class:'slot'+((act&&one)||slotSel===id?' on':''),style:`flex:${SYMBOLS[type].units} 1 0`,disabled:locked,
-        'aria-label':(bars===2?`Measure ${bar+1}, `:'')+`position ${i+1}: ${SYMBOLS[type].label}`,
+        'aria-label':(bars===2?`Measure ${bar+1}, `:'')+`position ${i+1}: ${SYMBOLS[type].label}${S.icons.on?' (shown as pictures)':''}`,
         onclick:()=>{ if(armed) return place(i,armed,bar); slotSel=slotSel===id?null:id; dynBar=bar; refresh(); }},
         canvasGlyph(type,total<8&&line.slots.length<3?110:120,bars===2?110:140,act&&!one?ev.note:null,editColors())));
     });
@@ -378,6 +381,26 @@ function initFonts(){
   restoreFonts().then(()=>{ applyFont(); fontUI(); return loadFonts(); }).then(paint);
 }
 
+/* ---------- pictures instead of notes ---------- */
+function initPictures(){
+  let slot='main';
+  const ui=()=>{
+    const on=!!S.icons.on;
+    $('useNotes').setAttribute('aria-pressed',String(!on)); $('usePics').setAttribute('aria-pressed',String(on)); $('picBox').hidden=!on;
+    $('picSlots').replaceChildren(...PIC_SLOTS.map(([key,label])=>{ const src=S.icons.pics[key];
+      return el('div',{class:'saved'},el('span',{class:'thumb'},src?el('img',{src,alt:''}):''),el('span',{},el('b',{},label),
+        el('small',{},src?'Your picture':key==='main'?'Hearts until you add one':key==='rest'?'Empty circle until you add one':'Uses the main picture')),
+        el('button',{class:'upload','data-slot':key,onclick:()=>{ slot=key; $('picFile').click(); }},'Upload'),
+        src?el('button',{onclick:()=>set(key,null)},'Remove'):''); }));
+  };
+  const set=(key,src)=>{ const pics={...S.icons.pics}; if(src) pics[key]=src; else delete pics[key]; S.icons={...S.icons,pics}; save(); ui(); refresh(); };
+  const mode=on=>{ S.icons={...S.icons,on}; save(); ui(); refresh(); };
+  $('useNotes').onclick=()=>mode(false); $('usePics').onclick=()=>mode(true);
+  $('picStickers').append(...Object.entries(STICKERS).map(([name,src])=>el('button',{class:'sticker',title:name,'aria-label':'Use '+name+' as the main picture',onclick:()=>set('main',src)},el('img',{src,alt:''}))));
+  $('picFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; try{ set(slot,await readImage(f)); }catch{ toast('Could not read that picture. Try a PNG or JPG.'); } };
+  whenLoaded(()=>refresh()); ui();
+}
+
 /* ---------- export ---------- */
 const cleanName=s=>(s.replace(/\.(mp4|webm)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'-').replace(/^[.\s-]+|[.\s]+$/g,'').slice(0,100))||'rhythm-play-along';
 async function doExport(fromPlayhead){
@@ -388,7 +411,7 @@ async function doExport(fromPlayhead){
   try{
     await document.fonts.load(`700 20px "Glacial Indifference"`);
     await loadFonts();
-    await Promise.all(artList(S.art).map(a=>a.img.decode().catch(()=>{})));
+    await Promise.all([...artList(S.art).map(a=>a.img),...(iconSet(S.icons)?.images||[])].map(img=>img.decode().catch(()=>{})));
     const r=await exportVideo({snapshot:snapshot(),song:player.song,volume:S.volume,from,height:S.height,signal:abort.signal,
       onProgress:(f,msg)=>{ $('pbar').value=f; $('pmsg').textContent=`${msg} (${Math.round(f*100)}%)`; }});
     if(lastUrl) URL.revokeObjectURL(lastUrl); lastUrl=URL.createObjectURL(r.blob);
@@ -401,7 +424,7 @@ function nameLink(){ const a=$('download'); const n=cleanName($('filename').valu
 
 /* ---------- wiring ---------- */
 function init(){
-  applySite(); buildColorUI(); initFonts(); initSaved();
+  applySite(); buildColorUI(); initFonts(); initSaved(); initPictures();
   const tabs=[...document.querySelectorAll('[role=tab]')];
   tabs.forEach(t=>t.onclick=()=>{ tabs.forEach(x=>{ x.setAttribute('aria-selected',String(x===t)); $(x.getAttribute('aria-controls')).hidden=x!==t; }); });
   $('dynamics').append(...DYNAMICS.map(([v,name])=>el('button',{class:'dyn','data-dyn':v,title:name,onclick:()=>setDynamic(v)},el('em',{},v),el('span',{},name))));

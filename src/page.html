@@ -84,6 +84,7 @@ details{border-top:1px solid var(--cardBorder);padding:8px 0}
 summary{cursor:pointer;font-weight:700;color:var(--heading)}
 .crow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin:7px 0}
 .hex{width:96px}
+.thumb{flex:0 0 44px!important;height:44px}.thumb img{width:44px;height:44px;object-fit:contain}
 .saved{display:flex;gap:8px;align-items:center;margin:8px 0}.saved span{flex:1;min-width:0;overflow-wrap:anywhere}.saved small{display:block;color:var(--muted)}
 #fontBtn{width:100%;text-align:left;font-size:22px}
 #fontList{max-height:420px;overflow:auto;margin-top:8px;border:2px solid var(--inputBorder);border-radius:13px;padding:10px}
@@ -136,6 +137,17 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
   </div>
 
   <div id="t1" role="tabpanel">
+    <section class="card">
+      <p class="eyebrow">Kindergarten friendly</p><h2>Notes or pictures?</h2>
+      <div class="row"><button class="toggle" id="useNotes">Music notes</button><button class="toggle" id="usePics">Pictures (iconic notation)</button></div>
+      <div id="picBox" hidden>
+        <p class="hint">Each sound shows as one picture. A beat with 2 sounds shows 2 pictures.</p>
+        <div id="picSlots"></div>
+        <p class="hint">Or pick a ready-made main picture:</p>
+        <div class="row" id="picStickers"></div>
+        <input type="file" id="picFile" accept="image/*" hidden>
+      </div>
+    </section>
     <section class="card">
       <p class="eyebrow">Song start</p><h2>How does the song begin?</h2>
       <div class="row"><button class="toggle" id="startFull">Full measure</button><button class="toggle" id="startPick">Pickup notes (anacrusis)</button></div>
