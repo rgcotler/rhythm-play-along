@@ -1,0 +1,6 @@
+[build]
+  command = "echo Already built"
+  publish = "docs"
+
+[build.environment]
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
