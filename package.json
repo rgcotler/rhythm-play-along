@@ -1,0 +1,15 @@
+{
+  "name": "rhythm-play-along",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/glacial-indifference": "5.2.1",
+    "@mediabunny/aac-encoder": "1.66.8",
+    "mediabunny": "1.66.8",
+    "esbuild": "0.28.2"
+  }
+}

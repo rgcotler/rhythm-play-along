@@ -1,0 +1,112 @@
+import {SYMBOLS,unitsOf,segAt,eventAt,kindOf,isMeasure,measureNo,barsOf,lineOf} from './core.js';
+export const FONT='"Glacial Indifference", "Century Gothic", sans-serif';
+function rr(c,x,y,w,h,r){ r=Math.min(r,w/2,h/2); c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function head(c,x,y,filled,ink,s=1){ c.save(); c.translate(x,y); c.rotate(-20*Math.PI/180); c.beginPath(); c.ellipse(0,0,14*s,10*s,0,0,2*Math.PI); if(filled){c.fillStyle=ink;c.fill();}else{c.strokeStyle=ink;c.lineWidth=3.5*s;c.stroke();} c.restore(); }
+function stem(c,x,y1,y2,w,ink){ c.strokeStyle=ink; c.lineWidth=w; c.lineCap='round'; c.beginPath(); c.moveTo(x,y1); c.lineTo(x,y2); c.stroke(); }
+function ring(c,x,y,w,h,on,col){ if(!on) return; c.strokeStyle=col; c.lineWidth=7; rr(c,x,y,w,h,12); c.stroke(); }
+function flag(c,x,y,ink){ c.fillStyle=ink; c.beginPath(); c.moveTo(x,y); c.bezierCurveTo(x+4,y+18,x+30,y+22,x+18,y+52); c.bezierCurveTo(x+22,y+30,x+8,y+24,x,y+20); c.closePath(); c.fill(); }
+// Draws one rhythm symbol in a 120x130 box fitted into (x,y,w,h). note = highlighted note index or null.
+export function glyph(c,type,x,y,w,h,note,col){
+  const s=Math.max(.05,Math.min(w/120,h/130)), ink=col.ink, hi=col.highlight, on=note!==null&&note!==undefined;
+  c.save(); c.translate(x+(w-120*s)/2,y+(h-130*s)/2); c.scale(s,s);
+  if(type==='quarter'||type==='half'){ ring(c,28,14,64,112,on,hi); head(c,52,108,type==='quarter',ink); stem(c,64,108,28,5,ink); }
+  else if(type==='eighths'){ ring(c,12,18,48,110,note===0,hi); ring(c,64,18,48,110,note===1,hi); head(c,34,108,true,ink,.95); head(c,86,108,true,ink,.95); stem(c,46,108,30,4.5,ink); stem(c,98,108,30,4.5,ink); c.fillStyle=ink; c.fillRect(46,30,52,10); }
+  else if(type==='sixteenths'){ const xs=[18,46,74,102]; xs.forEach((px,i)=>{ ring(c,px-13,16,27,114,note===i,hi); head(c,px,112,true,ink,.72); stem(c,px+9,112,28,3.5,ink); }); c.fillStyle=ink; c.fillRect(27,28,84,7); c.fillRect(27,40,84,7); }
+  else if(type==='eighth'||type==='sixteenth'){ ring(c,28,14,72,112,on,hi); head(c,50,108,true,ink); stem(c,62,108,28,5,ink); flag(c,63,27,ink); if(type==='sixteenth') flag(c,63,48,ink); }
+  else if(type==='quarterRest'){ ring(c,30,22,60,100,on,hi); c.fillStyle=ink; c.beginPath(); c.moveTo(58,30); c.bezierCurveTo(72,42,48,52,62,64); c.bezierCurveTo(76,76,48,86,58,98); c.bezierCurveTo(50,108,42,104,46,96); c.bezierCurveTo(54,88,70,78,56,66); c.bezierCurveTo(42,54,68,44,54,34); c.bezierCurveTo(50,30,54,28,58,30); c.fill(); }
+  else if(type==='eighthRest'||type==='sixteenthRest'){ ring(c,30,30,60,96,on,hi); c.fillStyle=ink; const dot=(px,py)=>{c.beginPath();c.arc(px,py,7,0,7);c.fill(); c.strokeStyle=ink;c.lineWidth=4;c.beginPath();c.moveTo(px,py+5);c.quadraticCurveTo(px+10,py+13,px+27,py-3);c.stroke();}; dot(48,52); stem(c,76,48,58,110,4,ink); c.beginPath();c.moveTo(76,47);c.lineTo(58,112);c.lineWidth=5;c.stroke(); if(type==='sixteenthRest') dot(42,74); }
+  else if(type==='halfRest'){ ring(c,28,40,64,70,on,hi); c.strokeStyle=col.restLine||'#94a3b8'; c.lineWidth=2.5; c.beginPath(); c.moveTo(34,78); c.lineTo(86,78); c.stroke(); c.fillStyle=ink; c.fillRect(40,62,40,16); }
+  c.restore();
+}
+function text(c,str,x,y,size,color,o={}){ c.fillStyle=color; c.textAlign=o.align||'center'; c.textBaseline='alphabetic'; c.font=`${o.italic?'italic ':''}${o.weight||700} ${size}px ${FONT}`; if(o.max) c.fillText(str,x,y,o.max); else c.fillText(str,x,y); }
+
+/* The whole video frame, in 1280x720 coordinates. Preview and export both call this,
+   so they cannot drift apart. Note that no file name is ever passed in. */
+export function drawFrame(c,m){
+  const {project:p,tl,time,colors:k,show}=m, W=1280,H=720;
+  const fixed=m.focusSeg??null, items=p.patterns;
+  const waiting=fixed===null&&(time<p.delay||m.awaiting);
+  const si=fixed??segAt(tl,time), seg=tl.segs[si];
+  const ev=(fixed!==null||waiting||time>=tl.end)?null:eventAt(tl,time);
+  const beatIn=(time-seg.t0)*seg.bpm/60; // beats into this segment
+  const art=m.art||[], topArt=Math.max(0,...art.filter(a=>a.corner[0]==='t').map(a=>a.size));
+  c.fillStyle=k.bg; c.fillRect(0,0,W,H);
+  if(show.title&&p.title.trim()) text(c,p.title,640,62,44,k.title,{max:topArt?1280-2*(topArt+36):1180});
+  if(show.info){
+    const total=items.filter(isMeasure).length;
+    const s = m.awaiting?'Get ready…' : waiting?'Waiting for start delay…' : seg.kind==='pickup'?'Pickup' : seg.kind==='wait'?'Get ready…' :
+      `Rhythm ${measureNo(items,seg.pattern)} of ${total}  ·  Repeat ${seg.repeat+1} of ${items[seg.pattern].repeats}`;
+    text(c,s,640,104,26,k.subtitle);
+  }
+  const badges=[]; if(show.bpm) badges.push([`${seg.bpm} BPM`,k.bpmBg,k.bpmText]); if(show.delay) badges.push([`Delay ${p.delay.toFixed(2)}s`,k.delayBg,k.delayText]);
+  badges.forEach((b,i)=>{ const x=640-(badges.length*200-20)/2+i*200; c.fillStyle=b[1]; rr(c,x,126,180,48,14); c.fill(); text(c,b[0],x+90,159,26,b[2]); });
+
+  const pat=seg.pattern<0?p.pickup:items[seg.pattern];
+  const two=seg.kind==='measure'&&barsOf(pat)===2;
+  c.fillStyle=k.shape; if(two) rr(c,80,186,1120,390,100); else rr(c,80,200,1120,370,120); c.fill();
+  if(seg.kind==='wait') text(c,'Wait',640,412,96,k.ink);
+  else if(!pat.blank){
+    const dyn=d=>d&&p.dynamicsOn!==false;
+    const row=(slots,x0,width,y,h,live,dashed)=>{ // one measure (or pickup) of tiles
+      const pickup=seg.kind==='pickup', total=pickup?pat.units:16;
+      let widths=slots.map(t=>(width-22*(Math.max(slots.length,1)-1))*SYMBOLS[t].units/total);
+      if(pickup){ // a pickup takes only its share of the bar, right-aligned toward the downbeat
+        widths=slots.map(t=>Math.max(130,width*SYMBOLS[t].units/16));
+        const sum=widths.reduce((a,b)=>a+b,0), room=width-22*(slots.length-1); if(sum>room) widths=widths.map(w=>w*room/sum);
+      }
+      const used=widths.reduce((a,b)=>a+b,0)+22*(slots.length-1);
+      let x=pickup?x0+width-used:x0;
+      if(dashed && used<width-124) { c.save(); c.setLineDash([12,10]); c.strokeStyle=k.tile; c.lineWidth=5; rr(c,x0,y,width-used-22,h,28); c.stroke(); c.restore(); }
+      slots.forEach((type,i)=>{ const w=widths[i], act=live&&ev&&ev.seg===si&&ev.slot===i;
+        c.fillStyle=k.tile; rr(c,x,y,w,h,28); c.fill();
+        if(act&&SYMBOLS[type].notes===1){ c.strokeStyle=k.highlight; c.lineWidth=9; c.stroke(); }
+        const pad=Math.max(6,Math.min(28,.08*w)), gh=h-(two?14:36);
+        glyph(c,type,x+pad,y+(h-gh)/2,Math.max(40,w-2*pad),gh,act&&SYMBOLS[type].notes>1?ev.note:null,k);
+        x+=w+22; });
+    };
+    if(two){ // second measure sits under the first; each keeps its own dynamic on the left
+      const marks=[0,1].map(b=>lineOf(pat,b).dynamic), side=marks.some(dyn), x0=side?196:136, width=1144-x0;
+      [0,1].forEach(b=>{ const y=206+b*186; row(lineOf(pat,b).slots,x0,width,y,164,seg.bar===b,false);
+        if(dyn(marks[b])) text(c,marks[b],138,y+98,48,k.dynamic,{italic:true,max:90}); });
+    } else {
+      row(pat.slots,128,1024,236,230,true,seg.kind==='pickup');
+      if(dyn(pat.dynamic)) text(c,pat.dynamic,640,532,56,k.dynamic,{italic:true});
+    }
+  }
+  // "Next:" preview during the last repeat
+  let next=null;
+  const after=i=>items.slice(i+1).find(x=>kindOf(x)!=='wait');
+  if(seg.pattern<0) next=items.find(x=>kindOf(x)!=='wait');
+  else if(seg.kind!=='measure'||(!waiting&&seg.repeat>=items[seg.pattern].repeats-1)) next=after(seg.pattern);
+  if(show.next&&next){
+    const corner=art.find(a=>a.corner==='br'); // step aside for bottom-right clipart
+    if(two) drawNext(c,next,k,corner?W-28-corner.size:1240,566); else drawNext(c,next,k,1240,480);
+  }
+  if(show.beats&&seg.kind!=='wait'){ // 1 2 3 4 under the measure; pickup beats light up in their real place
+    const posInBar = (fixed!==null||time<p.delay||time>=tl.end) ? -1 : seg.kind==='pickup' ? (4-seg.beats)+beatIn : beatIn;
+    const first = seg.kind==='pickup' ? Math.floor(4-seg.beats+1e-9) : 0;
+    for(let i=0;i<4;i++){ const x=640+(i-1.5)*74, on=posInBar>=i&&posInBar<i+1; c.globalAlpha=i<first?.3:1;
+      c.fillStyle=on?k.beatOn:k.beat; c.beginPath(); c.arc(x,604,on?27:22,0,7); c.fill(); text(c,String(i+1),x,613,26,on?k.beatOnText:k.beatText); }
+    c.globalAlpha=1;
+  }
+  if(show.progress){
+    const f=fixed!==null?0:Math.min(1,Math.max(0,time/Math.max(.01,tl.end)));
+    c.fillStyle=k.track; rr(c,160,656,960,18,9); c.fill();
+    if(f>0){ c.fillStyle=k.fill; rr(c,160,656,Math.max(18,960*f),18,9); c.fill(); }
+  }
+  for(const a of art){ const img=a.img; if(!img.complete||!img.naturalWidth) continue;
+    const z=Math.min(a.size/img.naturalWidth,a.size/img.naturalHeight), w=img.naturalWidth*z, h=img.naturalHeight*z;
+    c.drawImage(img, a.corner[1]==='l'?18:W-18-w, a.corner[0]==='t'?14:H-14-h, w, h); }
+}
+function drawNext(c,t,k,right,y){
+  const rows=barsOf(t), lines=Array.from({length:rows},(_,b)=>t.blank?[]:lineOf(t,b).slots);
+  const inner=t.blank?164:Math.max(...lines.map(s=>20+36*unitsOf(s)/4+6*Math.max(0,s.length-1))), w=inner+16, x=right-w;
+  c.fillStyle=k.nextBg; rr(c,x,y,w,86,8); c.fill(); c.strokeStyle=k.nextText; c.lineWidth=3; c.stroke();
+  c.fillStyle=k.shape; rr(c,x+8,y+8,inner,70,rows===2?14:22); c.fill();
+  c.fillStyle=k.nextBg; rr(c,x-84,y+27,76,34,10); c.fill(); text(c,'Next:',x-46,y+52,24,k.nextText);
+  if(t.blank) return;
+  const h=rows===2?29:54;
+  lines.forEach((slots,b)=>{ let px=x+18; const py=rows===2?y+12+b*33:y+16;
+    slots.forEach(type=>{ const sw=36*SYMBOLS[type].units/4; c.fillStyle=k.tile; rr(c,px,py,sw,h,rows===2?6:10); c.fill(); glyph(c,type,px+2,py+1,sw-4,h-2,null,k); px+=sw+6; });
+  });
+}

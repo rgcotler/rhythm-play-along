@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rhythm Play-Along Creator</title>
+<style>
+/*FONTS*/
+*{box-sizing:border-box;font-family:"Glacial Indifference","Century Gothic",sans-serif}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--pagefill,#e0f2fe) fixed;color:var(--text);font-size:16px;line-height:1.4}
+header{text-align:center;padding:22px 16px 10px}
+header .eyebrow{font-size:13px}
+h1{margin:2px 0;font-size:clamp(28px,4vw,42px);color:var(--heading)}
+h2{margin:0 0 10px;font-size:21px;color:var(--heading)}
+header p{margin:0}
+.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.16em;font-weight:700;font-size:12px;margin:0}
+.hint{color:var(--muted);font-size:14px;margin:6px 0}
+main{max-width:1320px;margin:0 auto;padding:10px 16px 50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.stage{position:sticky;top:10px;order:2;max-height:calc(100vh - 20px);overflow:auto}
+.stage .card{box-shadow:none}
+.work{order:1;min-width:0}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static;order:0;max-height:none}}
+.card{background:var(--card);border:1px solid var(--cardBorder);border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 12px 34px rgba(15,23,42,.08)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.center{justify-content:center}
+button,.btn{cursor:pointer;border:2px solid var(--btnBorder);background:var(--btn);color:var(--btnText);border-radius:13px;padding:9px 15px;font-weight:700;font-size:15px;text-decoration:none;display:inline-block}
+button:hover:not(:disabled){filter:brightness(.96)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.primary,[aria-pressed=true].toggle{background:var(--primary);color:var(--primaryText);border-color:var(--primary)}
+.play,.go{background:var(--play);color:var(--playText);border-color:var(--play);font-size:19px;padding:12px 26px}
+.upload{background:var(--upload);color:var(--uploadText);border-color:var(--upload)}
+.danger{background:var(--danger);color:var(--dangerText);border-color:var(--danger)}
+input[type=text],input[type=number],select{background:var(--input);color:var(--inputText);border:2px solid var(--inputBorder);border-radius:11px;padding:8px 10px;font-size:15px;font-weight:700}
+input[type=number]{width:96px;text-align:center}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:9px;background:var(--track);margin:12px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--slider);border:4px solid var(--card);box-shadow:0 1px 5px #0005;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;background:var(--slider);border:4px solid var(--card);cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--slider)}
+input[type=color]{width:46px;height:36px;border:2px solid var(--inputBorder);border-radius:9px;background:var(--input);padding:2px;cursor:pointer}
+label.check{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
+#screen{width:100%;aspect-ratio:16/9;border-radius:14px;display:block;cursor:pointer}
+#timeline{position:relative;height:34px;margin:12px 0 6px;cursor:pointer;touch-action:none;user-select:none;background:var(--track);border-radius:10px}
+#segs{display:flex;height:100%;border-radius:10px;overflow:hidden}
+#segs i{min-width:0;overflow:hidden;font-style:normal;font-size:11px;text-align:center;line-height:34px;border-right:1px solid var(--card);color:var(--heading)}
+#segs i.odd{background:color-mix(in srgb,var(--slider) 16%,transparent)}
+#segs i.intro{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--muted) 30%,transparent) 6px 12px)}
+#segs i.pu{background:var(--select)}
+#done{position:absolute;left:0;top:0;bottom:0;background:var(--slider);opacity:.28;pointer-events:none;border-radius:10px 0 0 10px}
+#head{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;background:var(--slider);border-radius:4px;pointer-events:none}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs [aria-selected=true]{background:var(--primary);color:var(--primaryText);border-color:var(--primary)}
+#palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px}
+.sym{display:flex;flex-direction:column;align-items:center;background:var(--tile);color:var(--ink);border-width:3px;padding:6px;font-size:13px}
+.sym small{font-weight:400;font-size:11px;opacity:.75}
+.sym[aria-pressed=true]{border-color:var(--select);box-shadow:0 0 0 3px color-mix(in srgb,var(--select) 30%,transparent)}
+.dynamics{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+@media(max-width:560px){.dynamics{grid-template-columns:repeat(3,1fr)}}
+.dyn{display:flex;flex-direction:column;align-items:center;padding:6px 2px}
+.dyn em{font-size:26px}.dyn span{font-size:10px;font-weight:400}
+.dyn[aria-pressed=true]{border-color:var(--dyn);box-shadow:inset 0 0 0 2px var(--dyn)}
+.board{background:var(--board);border-radius:20px;padding:10px;color:var(--boardText)}
+.blob{background:var(--shape);border-radius:56px 66px 58px 62px/60px 52px 66px 54px;padding:26px 18px 8px}
+.bar{display:flex;gap:8px;min-height:110px}
+#measure{min-height:130px}
+.barLabel{margin:8px 0 4px 12px;min-height:8px;font:italic 700 22px/1.1 "Glacial Indifference",sans-serif;color:var(--dyn)}
+.slot{background:var(--tile);border:5px solid transparent;border-radius:22px;padding:8px 2px;display:flex;align-items:center;justify-content:center;min-width:0}
+.slot:disabled{opacity:1;cursor:default}
+.slot.on{border-color:var(--select)}
+.blank{margin:0;padding:45px 10px;font-weight:700;color:var(--ink);text-align:center}
+#boardDyn{text-align:center;font-size:34px;font-style:italic;font-weight:700;color:var(--dyn);min-height:48px}
+.board .hint{color:var(--boardText);text-align:center}
+.sticker{padding:6px;width:62px;height:62px;background:var(--tile)}.sticker img{width:100%;height:100%}
+.filled::after{content:' •'}
+.chip b{font-size:12px;opacity:.7;margin-left:4px}
+.chip[aria-pressed=true]{background:var(--primary);color:var(--primaryText);border-color:var(--primary)}
+.chip.pick{border-color:var(--select)}
+.big{font-size:44px;font-weight:700;text-align:center;color:var(--heading)}
+details{border-top:1px solid var(--cardBorder);padding:8px 0}
+summary{cursor:pointer;font-weight:700;color:var(--heading)}
+.crow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin:7px 0}
+.hex{width:96px}
+progress{width:100%;height:14px;accent-color:var(--slider)}
+#resultVideo{width:100%;border-radius:12px;margin-top:10px;background:#000}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--danger);color:var(--dangerText);padding:12px 18px;border-radius:14px;font-weight:700;z-index:9;max-width:92vw}
+.clock{font-variant-numeric:tabular-nums;font-weight:700;color:var(--heading)}
+</style>
+</head>
+<body>
+<header>
+  <p class="eyebrow">♪ Elementary Music Studio</p>
+  <h1>Rhythm Play-Along</h1>
+  <p>Build 4-beat measures for students to play along with your song, and export a classroom-ready video.</p>
+</header>
+<main>
+<div class="stage">
+  <section class="card">
+    <p class="eyebrow">Video preview — exactly what exports</p>
+    <canvas id="screen" width="1280" height="720" aria-label="Video preview. Click to play or pause."></canvas>
+    <div id="timeline" role="slider" tabindex="0" aria-label="Video timeline" aria-valuemin="0"><div id="segs"></div><div id="done"></div><div id="head"></div></div>
+    <div class="row" style="justify-content:space-between"><span class="clock" id="clock"></span><span class="hint">Click or drag the timeline · Space · ← →</span></div>
+    <div class="row center" style="margin-top:8px">
+      <button class="play" id="play">▶ Play</button><button class="go" id="go" hidden>Start</button>
+      <button id="prevM" title="Previous measure" aria-label="Previous measure">⏮</button><button id="nextM" title="Next measure" aria-label="Next measure">⏭</button>
+      <button id="stop">■ Stop</button><button id="reset" title="Back to the beginning">Reset</button><button id="restart">↻ Restart</button>
+    </div>
+  </section>
+</div>
+<div class="work">
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" aria-controls="t1">1 · Rhythms</button>
+    <button role="tab" aria-selected="false" aria-controls="t2">2 · Song &amp; timing</button>
+    <button role="tab" aria-selected="false" aria-controls="t3">3 · Look &amp; colors</button>
+    <button role="tab" aria-selected="false" aria-controls="t4">4 · Export</button>
+  </div>
+
+  <div id="t1" role="tabpanel">
+    <section class="card">
+      <p class="eyebrow">Song start</p><h2>How does the song begin?</h2>
+      <div class="row"><button class="toggle" id="startFull">Full measure</button><button class="toggle" id="startPick">Pickup notes (anacrusis)</button></div>
+      <div id="pickOpts" class="row" style="margin-top:10px">
+        <label for="pickCount">Before measure 1 there are</label>
+        <input type="number" id="pickCount" min="1" max="15" value="1">
+        <select id="pickSize" aria-label="Pickup unit"><option value="4">quarter-note beats</option><option value="2">eighth notes</option><option value="1">sixteenth notes</option></select>
+      </div>
+      <p class="hint" id="pickInfo"></p>
+    </section>
+    <section class="card">
+      <p class="eyebrow">Rhythm options</p><h2>Choose a rhythm</h2>
+      <div id="palette"></div>
+    </section>
+    <section class="card">
+      <p class="eyebrow">Rhythm patterns</p><h2 id="boardTitle"></h2>
+      <div class="row" id="lengthRow" style="margin-bottom:10px"><span>Length</span><button class="toggle" id="bars1">1 measure (4 beats)</button><button class="toggle" id="bars2">2 measures (8 beats)</button></div>
+      <div class="board"><div class="blob"><div id="measure"></div><div id="boardDyn"></div></div><p class="hint" id="boardHint"></p></div>
+      <div class="row" id="chips" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:8px"><button id="add">＋ Add rhythm</button><button id="addBlank">＋ Blank 4-Beat Slide</button><button id="addWait">＋ Wait here</button><button id="addPickup">＋ Pickup here</button></div>
+      <p class="hint">“Wait here” and “Pickup here” go right after the selected item. Drag the buttons above to reorder.</p>
+      <div class="row" id="patternSettings" style="margin-top:12px">
+        <span class="row" id="repeatGroup"><label for="repeats">Repeat</label><input type="number" id="repeats" min="1" max="99"><span>times</span></span>
+        <span class="row" id="waitGroup"><label for="waitSec">Wait for</label><input type="number" id="waitSec" min="0.05" max="600" step="0.05"><span>seconds</span></span>
+        <span class="row" id="midPickGroup"><label for="midCount">Pickup length</label><input type="number" id="midCount" min="1" max="15"><select id="midSize" aria-label="Pickup unit"><option value="4">quarter-note beats</option><option value="2">eighth notes</option><option value="1">sixteenth notes</option></select><span class="hint" id="midInfo"></span></span>
+        <button id="up">Move up</button><button id="down">Move down</button><button class="danger" id="del">Delete</button>
+      </div>
+      <div class="row" id="tempoRow" style="margin-top:10px"><label class="check"><input type="checkbox" id="tempoOn">New tempo starts here</label>
+        <span class="row" id="tempoBpmGroup"><input type="number" id="tempoBpm" min="40" max="240" aria-label="New tempo in BPM"><span>BPM</span></span></div>
+      <p class="hint" id="total"></p>
+    </section>
+    <section class="card">
+      <p class="eyebrow">Dynamics</p><h2>Measure volume</h2>
+      <label class="check"><input type="checkbox" id="dynOn">Use dynamics</label>
+      <div id="dynBody"><div class="row" id="dynTarget" style="margin-bottom:8px"><span>Apply to</span><button class="toggle" id="dynBar0">Top row</button><button class="toggle" id="dynBar1">Bottom row</button></div><div class="dynamics" id="dynamics"></div>
+      <p class="hint">One marking controls every note in the measure. Unset means default volume (mf).</p>
+      <button id="clearDyn">Clear measure dynamic</button></div>
+    </section>
+  </div>
+
+  <div id="t2" role="tabpanel" hidden>
+    <section class="card">
+      <p class="eyebrow">Song upload</p><h2>Background song</h2>
+      <input type="file" id="file" accept="audio/*,.mp3" hidden>
+      <div class="row"><button class="upload" id="uploadBtn">Upload MP3</button><button id="demo">Use demo song</button></div>
+      <p class="hint" id="songName"></p>
+      <div class="row"><button id="previewSong">▶ Preview song</button><button id="pausePreview">❚❚ Pause preview</button></div>
+      <label for="volume">Song volume <b id="volText"></b></label><input type="range" id="volume" min="0" max="100">
+    </section>
+    <section class="card">
+      <p class="eyebrow">Tempo control</p><h2>Starting BPM</h2>
+      <div class="big" id="bpmBig"></div>
+      <div class="row center"><button data-bpm="-5">−5</button><button data-bpm="-1">−</button><input type="number" id="bpm" min="40" max="240" aria-label="BPM value"><button data-bpm="1">+</button><button data-bpm="5">+5</button></div>
+      <input type="range" id="bpmRange" min="40" max="240" aria-label="BPM slider">
+      <p class="hint">Change tempo any time, even while playing. For a tempo change partway through, select that spot on the Rhythms tab and tick “New tempo starts here”.</p>
+    </section>
+    <section class="card">
+      <p class="eyebrow">Start timing</p><h2>Line up with the song</h2>
+      <div class="row center"><button class="toggle" id="modeAuto">Automatic Start</button><button class="toggle" id="modeClick">Click to Start</button></div>
+      <div class="big" id="delayBig"></div>
+      <p class="hint" id="modeHint"></p>
+      <div class="row center"><button data-delay="-1">−1</button><button data-delay="-0.5">−0.5</button><button data-delay="-0.05">−</button><input type="number" id="delay" min="0" max="600" step="0.05" aria-label="Start delay in seconds"><button data-delay="0.05">+</button><button data-delay="0.5">+0.5</button><button data-delay="1">+1</button></div>
+      <input type="range" id="delayRange" min="0" max="60" step="0.05" aria-label="Start delay slider">
+      <p class="hint">Slider covers 0–60 s; type up to 600 s for long intros. The delay marks when the first note sounds (the pickup, if you have one).</p>
+      <div class="row center"><button data-setdelay="0">0s</button><button data-setdelay="0.5">0.5s</button><button data-setdelay="1">1s</button><button data-setdelay="2">2s</button><button data-setdelay="4">4s</button><button data-setdelay="8">8s</button><button data-setdelay="16">16s</button><button data-setdelay="30">30s</button></div>
+      <div class="row center" style="margin-top:10px"><button class="primary" id="saveCue" hidden></button></div>
+    </section>
+  </div>
+
+  <div id="t3" role="tabpanel" hidden>
+    <section class="card">
+      <p class="eyebrow">Video content</p><h2>What appears in the video</h2>
+      <label for="title">Video title</label> <input type="text" id="title" maxlength="80" style="width:100%">
+      <label class="check"><input type="checkbox" data-show="title">Title</label>
+      <label class="check"><input type="checkbox" data-show="info">Rhythm and repeat line</label>
+      <label class="check"><input type="checkbox" data-show="bpm">BPM badge</label>
+      <label class="check"><input type="checkbox" data-show="delay">Start delay badge</label>
+      <label class="check"><input type="checkbox" data-show="beats">Beat indicators (1 2 3 4)</label>
+      <label class="check"><input type="checkbox" data-show="next">“Next” preview</label>
+      <label class="check"><input type="checkbox" data-show="progress">Progress bar</label>
+    </section>
+    <section class="card">
+      <p class="eyebrow">Decorations</p><h2>Corner clipart</h2>
+      <p class="hint">1. Pick a corner. 2. Pick a picture or upload your own.</p>
+      <div class="row" id="corners"></div>
+      <div class="row" id="stickers" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px"><input type="file" id="artFile" accept="image/*" hidden><button class="upload" id="artUpload">Upload picture</button><button id="artRemove">Remove from this corner</button></div>
+      <label for="artSize">Size</label><input type="range" id="artSize" min="50" max="180">
+    </section>
+    <section class="card">
+      <p class="eyebrow">Exported video</p><h2>Video colors</h2>
+      <p class="hint">Independent of the website colors.</p>
+      <div class="row" id="videoPresets"></div>
+      <div id="videoColors"></div>
+    </section>
+    <section class="card">
+      <p class="eyebrow">This website</p><h2>Website colors</h2>
+      <div class="row" id="sitePresets"></div>
+      <label class="check"><input type="checkbox" id="gradient">Blend the page background (turn off for one solid color)</label>
+      <div id="siteColors"></div>
+    </section>
+    <button id="resetAll">Reset everything</button>
+  </div>
+
+  <div id="t4" role="tabpanel" hidden>
+    <section class="card">
+      <p class="eyebrow">Export video</p><h2>Download your play-along</h2>
+      <p class="hint">Notation, dynamics, taps and your song, in sync. The song’s file name is never put in the video or the download name.</p>
+      <div class="row"><label for="filename">File name</label><input type="text" id="filename" style="flex:1;min-width:180px"></div>
+      <div class="row" style="margin-top:8px"><label for="quality">Quality</label><select id="quality"><option value="720">720p HD</option><option value="1080">1080p Full HD</option></select></div>
+      <p class="hint">Playback clock: <span class="clock" id="ms">0 ms</span></p>
+      <div class="row"><button class="play" id="fromStart">Record from Beginning</button><button class="upload" id="fromHere">Record from Current Position</button><button id="cancel" hidden>Cancel</button></div>
+      <div id="progressBox" hidden style="margin-top:12px"><progress id="pbar" max="1" value="0"></progress><p class="hint" id="pmsg"></p></div>
+      <div id="result" hidden><a class="btn upload" id="download"></a><p class="hint" id="resultNote"></p><video id="resultVideo" controls playsinline></video></div>
+    </section>
+  </div>
+</div>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script>/*APP*/</script>
+</body>
+</html>
