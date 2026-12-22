@@ -23,11 +23,27 @@ export function glyph(c,type,x,y,w,h,note,col){
 }
 function text(c,str,x,y,size,color,o={}){ c.fillStyle=color; c.textAlign=o.align||'center'; c.textBaseline='alphabetic'; c.font=`${o.italic?'italic ':''}${o.weight||700} ${size}px ${o.family||FONT}`; if(o.max) c.fillText(str,x,y,o.max); else c.fillText(str,x,y); }
 
-// Four simple music notes that hop on the beat during a dance break.
-function dancers(c,beat,k){
-  [230,390,860,990].forEach((x,i)=>{ const hop=Math.abs(Math.sin(Math.PI*(beat+(i%2)*.5))), y=504-28*hop;
-    c.save(); c.translate(x,y); c.rotate((i%2?1:-1)*.16*Math.sin(Math.PI*beat));
-    head(c,0,0,true,k.highlight,1.9); stem(c,23,-2,-92,8,k.highlight); c.translate(23,-92); c.scale(1.2,1.2); flag(c,0,0,k.highlight); c.restore(); });
+// A cartoon dancer who steps side to side, one side per beat, during a dance break.
+function dancer(c,beat,k){
+  const s=Math.sin(Math.PI*beat), hop=Math.abs(s), hx=640+22*s, hy=484-10*hop, sx=640+8*s, sy=hy-62;
+  const limb=(pts,w,col)=>{ c.strokeStyle=col; c.lineWidth=w; c.lineCap='round'; c.lineJoin='round'; c.beginPath(); c.moveTo(...pts[0]); c.quadraticCurveTo(...pts[1],...pts[2]); c.stroke(); };
+  const dot=(x,y,r,col)=>{ c.fillStyle=col; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); };
+  for(const d of [-1,1]){ // d: -1 left, 1 right
+    const up=Math.max(0,d*s), fx=640+d*(42+26*up), fy=552-30*up; // foot kicks out on its beat
+    limb([[hx+d*10,hy],[(hx+fx)/2+d*20,(hy+fy)/2],[fx,fy]],17,k.dancerLimbs); dot(fx+d*7,fy,12,k.dancerLimbs);
+    const handX=sx+d*78, handY=sy+4+d*62*s; // one arm up while the other is down
+    limb([[sx+d*16,sy+8],[sx+d*62,sy+26+d*14*s],[handX,handY]],13,k.dancerLimbs); dot(handX,handY,11,k.dancerLimbs);
+  }
+  limb([[sx,sy+6],[(sx+hx)/2,(sy+hy)/2],[hx,hy]],40,k.dancerShirt);
+  const x=sx+6*s, y=sy-36;
+  dot(x,y,31,k.dancerLines); dot(x,y,26,k.dancerFace); dot(x-9,y-5,4,k.dancerLines); dot(x+9,y-5,4,k.dancerLines);
+  c.strokeStyle=k.dancerLines; c.lineWidth=3.5; c.beginPath(); c.arc(x,y+3,11,.15*Math.PI,.85*Math.PI); c.stroke();
+}
+function stopSign(c,x,y,r){
+  const octagon=rad=>{ c.beginPath(); for(let i=0;i<8;i++){ const a=Math.PI/8+i*Math.PI/4; c.lineTo(x+rad*Math.cos(a),y+rad*Math.sin(a)); } c.closePath(); };
+  c.fillStyle='#c81e1e'; octagon(r); c.fill();
+  c.strokeStyle='#ffffff'; c.lineWidth=r*.07; octagon(r*.87); c.stroke();
+  text(c,'STOP',x,y+r*.19,r*.54,'#ffffff',{max:r*1.45});
 }
 /* The whole video frame, in 1280x720 coordinates. Preview and export both call this,
    so they cannot drift apart. Note that no file name is ever passed in. */
@@ -56,11 +72,11 @@ export function drawFrame(c,m){
   const pat=seg.pattern<0?p.pickup:items[seg.pattern];
   const two=seg.kind==='measure'&&barsOf(pat)===2;
   c.fillStyle=k.shape; if(two) rr(c,80,186,1120,390,100); else rr(c,80,200,1120,370,120); c.fill();
-  if(seg.kind==='wait') say('break','Wait',640,412,96,k.ink,{max:1000});
+  if(seg.kind==='wait') { say('break','Wait',640,318,96,k.ink,{max:1000}); stopSign(c,640,452,100); }
   else if(seg.kind==='dance'){
     const still=fixed!==null||time<p.delay||time>=tl.end;
-    dancers(c,still?0:beatIn,k); say('break','Dance Break!',640,324,96,k.ink,{max:1000});
-    say('countdown',String(Math.max(0,Math.ceil(seg.dur-(still?0:time-seg.t0)))),640,474,72,k.ink);
+    dancer(c,still?.5:beatIn,k); say('break','Dance Break!',640,304,96,k.ink,{max:1000});
+    say('countdown',String(Math.max(0,Math.ceil(seg.dur-(still?0:time-seg.t0)))),920,458,72,k.ink);
   }
   else if(!pat.blank){
     const dyn=d=>d&&p.dynamicsOn!==false;

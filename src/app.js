@@ -5,7 +5,7 @@ import {PARTS,typeOf,videoType,FONTS,fontById,familyFor,weightFor,uploaded,resto
 import {listSaved,getSaved,putSaved,deleteSaved,getSong,setSong,dataOf,markOf,toFile,fromFile} from './projects.js';
 import {Player,makeDemo} from './audio.js';
 import {exportVideo} from './export.js';
-import {SITE_FIELDS,VIDEO_FIELDS,SITE_PRESETS,VIDEO_PRESETS} from './themes.js';
+import {SITE_FIELDS,VIDEO_FIELDS,SITE_PRESETS,VIDEO_PRESETS,withDancer} from './themes.js';
 
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{ const n=document.createElement(tag); for(const [k,v] of Object.entries(props)){ if(k==='class') n.className=v; else if(k.startsWith('on')) n[k]=v; else if(k in n && typeof v!=='string') n[k]=v; else n.setAttribute(k,v); } n.append(...kids); return n; };
@@ -21,7 +21,7 @@ const defaults=()=>({
   art:{tl:null,tr:null,bl:null,br:null}, titleFont:'glacial', volume:.8, filename:'rhythm-play-along', height:720,
 });
 let S=defaults();
-try{ const raw=JSON.parse(localStorage.getItem(STORE)); if(raw&&raw.project) S={...S,...raw,project:{...S.project,...raw.project},site:{...S.site,...raw.site},video:{...S.video,...raw.video},show:{...S.show,...raw.show},art:{...S.art,...raw.art}}; }catch{}
+try{ const raw=JSON.parse(localStorage.getItem(STORE)); if(raw&&raw.project) S={...S,...raw,project:{...S.project,...raw.project},site:{...S.site,...raw.site},video:{...S.video,...withDancer(raw.video)},show:{...S.show,...raw.show},art:{...S.art,...raw.art}}; }catch{}
 const save=()=>{ try{ localStorage.setItem(STORE,JSON.stringify(S)); }catch{ toast('Your browser is out of storage space, so the latest change will not be remembered.'); } saveStatus(); };
 
 let tl=buildTimeline(S.project);
@@ -132,6 +132,7 @@ async function replaceWith(data,song,meta){
 }
 async function openSaved(id){
   const rec=await getSaved(id); if(!rec||!okToReplace()) return;
+  if(rec.data.video) rec.data.video=withDancer(rec.data.video);
   const meta={savedId:rec.id,savedName:rec.name}; meta.savedMark=markOf({...defaults(),...rec.data},rec.song);
   replaceWith(rec.data,rec.song,meta);
 }
