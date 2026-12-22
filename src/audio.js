@@ -23,6 +23,7 @@ export function makeDemo(ctx){ // 4 bars at 100 BPM
 export class Player{
   constructor(get,onEnd){ this.get=get; this.onEnd=onEnd; this.status='stopped'; this.pos=0; this.songOffset=0; this.cueOffset=0; this.song=null; this.nodes=[]; this.volume=.8; this.ctx=null; }
   ensure(){ if(!this.ctx){ this.ctx=new AudioContext(); this.songGain=this.ctx.createGain(); this.songGain.connect(this.ctx.destination); this.tap=makeTap(this.ctx); } this.songGain.gain.value=this.volume; return this.ctx.state==='suspended'?this.ctx.resume():Promise.resolve(); }
+  ensureDecoder(){ this.ensure().catch(()=>{}); } // resume() may stay pending until the first click; decoding works without it
   setVolume(v){ this.volume=v; if(this.songGain) this.songGain.gain.value=v; }
   end(){ return this.get().tl.end; }
   songSource(at,offset){ if(!this.song) return; const s=this.ctx.createBufferSource(); s.buffer=this.song; s.loop=true; s.connect(this.songGain); s.start(at,((offset%this.song.duration)+this.song.duration)%this.song.duration); this.songNode=s; }

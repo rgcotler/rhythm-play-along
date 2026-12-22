@@ -6,17 +6,18 @@
 <title>Rhythm Play-Along Creator</title>
 <style>
 /*FONTS*/
-*{box-sizing:border-box;font-family:"Glacial Indifference","Century Gothic",sans-serif}
+*{box-sizing:border-box;font-family:var(--bodyfont,"Glacial Indifference","Century Gothic",sans-serif)}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:var(--pagefill,#e0f2fe) fixed;color:var(--text);font-size:16px;line-height:1.4}
+body{margin:0;min-height:100vh;background:var(--pagefill,#e0f2fe) fixed;color:var(--text);font-size:calc(16px*var(--bodyscale,1));line-height:1.4}
 header{text-align:center;padding:22px 16px 10px}
-header .eyebrow{font-size:13px}
-h1,h2{font-family:var(--headfont,"Glacial Indifference",sans-serif);font-weight:var(--headweight,700)}
-h1{margin:2px 0;font-size:clamp(28px,4vw,42px);color:var(--heading)}
-h2{margin:0 0 10px;font-size:21px;color:var(--heading)}
+header .eyebrow{font-size:calc(13px*var(--bodyscale,1))}
+h1{font-family:var(--titlefont,"Glacial Indifference",sans-serif);font-weight:var(--titleweight,700)}
+h2{font-family:var(--headfont,"Glacial Indifference",sans-serif);font-weight:var(--headweight,700)}
+h1{margin:2px 0;font-size:calc(clamp(28px,4vw,42px)*var(--titlescale,1));color:var(--heading)}
+h2{margin:0 0 10px;font-size:calc(21px*var(--headscale,1));color:var(--heading)}
 header p{margin:0}
-.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.16em;font-weight:700;font-size:12px;margin:0}
-.hint{color:var(--muted);font-size:14px;margin:6px 0}
+.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.16em;font-weight:700;font-size:calc(12px*var(--bodyscale,1));margin:0}
+.hint{color:var(--muted);font-size:calc(14px*var(--bodyscale,1));margin:6px 0}
 main{max-width:1320px;margin:0 auto;padding:10px 16px 50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .stage{position:sticky;top:10px;order:2;max-height:calc(100vh - 20px);overflow:auto}
 .stage .card{box-shadow:none}
@@ -25,15 +26,15 @@ main{max-width:1320px;margin:0 auto;padding:10px 16px 50px;display:grid;grid-tem
 .card{background:var(--card);border:1px solid var(--cardBorder);border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 12px 34px rgba(15,23,42,.08)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .center{justify-content:center}
-button,.btn{cursor:pointer;border:2px solid var(--btnBorder);background:var(--btn);color:var(--btnText);border-radius:13px;padding:9px 15px;font-weight:700;font-size:15px;text-decoration:none;display:inline-block}
+button,.btn{cursor:pointer;border:2px solid var(--btnBorder);background:var(--btn);color:var(--btnText);border-radius:13px;padding:9px 15px;font-weight:700;font-size:calc(15px*var(--bodyscale,1));text-decoration:none;display:inline-block}
 button:hover:not(:disabled){filter:brightness(.96)}
 button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .primary,[aria-pressed=true].toggle{background:var(--primary);color:var(--primaryText);border-color:var(--primary)}
-.play,.go{background:var(--play);color:var(--playText);border-color:var(--play);font-size:19px;padding:12px 26px}
+.play,.go{background:var(--play);color:var(--playText);border-color:var(--play);font-size:calc(19px*var(--bodyscale,1));padding:12px 26px}
 .upload{background:var(--upload);color:var(--uploadText);border-color:var(--upload)}
 .danger{background:var(--danger);color:var(--dangerText);border-color:var(--danger)}
-input[type=text],input[type=number],select{background:var(--input);color:var(--inputText);border:2px solid var(--inputBorder);border-radius:11px;padding:8px 10px;font-size:15px;font-weight:700}
+input[type=text],input[type=number],select{background:var(--input);color:var(--inputText);border:2px solid var(--inputBorder);border-radius:11px;padding:8px 10px;font-size:calc(15px*var(--bodyscale,1));font-weight:700}
 input[type=number]{width:96px;text-align:center}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:9px;background:var(--track);margin:12px 0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--slider);border:4px solid var(--card);box-shadow:0 1px 5px #0005;cursor:pointer}
@@ -44,7 +45,7 @@ label.check{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
 #screen{width:100%;aspect-ratio:16/9;border-radius:14px;display:block;cursor:pointer}
 #timeline{position:relative;height:34px;margin:12px 0 6px;cursor:pointer;touch-action:none;user-select:none;background:var(--track);border-radius:10px}
 #segs{display:flex;height:100%;border-radius:10px;overflow:hidden}
-#segs i{min-width:0;overflow:hidden;font-style:normal;font-size:11px;text-align:center;line-height:34px;border-right:1px solid var(--card);color:var(--heading)}
+#segs i{min-width:0;overflow:hidden;font-style:normal;font-size:calc(11px*var(--bodyscale,1));text-align:center;line-height:34px;border-right:1px solid var(--card);color:var(--heading)}
 #segs i.odd{background:color-mix(in srgb,var(--slider) 16%,transparent)}
 #segs i.intro{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--muted) 30%,transparent) 6px 12px)}
 #segs i.dance{background:color-mix(in srgb,var(--play) 40%,transparent)}
@@ -54,35 +55,36 @@ label.check{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .tabs [aria-selected=true]{background:var(--primary);color:var(--primaryText);border-color:var(--primary)}
 #palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px}
-.sym{display:flex;flex-direction:column;align-items:center;background:var(--tile);color:var(--ink);border-width:3px;padding:6px;font-size:13px}
-.sym small{font-weight:400;font-size:11px;opacity:.75}
+.sym{display:flex;flex-direction:column;align-items:center;background:var(--tile);color:var(--ink);border-width:3px;padding:6px;font-size:calc(13px*var(--bodyscale,1))}
+.sym small{font-weight:400;font-size:calc(11px*var(--bodyscale,1));opacity:.75}
 .sym[aria-pressed=true]{border-color:var(--select);box-shadow:0 0 0 3px color-mix(in srgb,var(--select) 30%,transparent)}
 .dynamics{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 @media(max-width:560px){.dynamics{grid-template-columns:repeat(3,1fr)}}
 .dyn{display:flex;flex-direction:column;align-items:center;padding:6px 2px}
-.dyn em{font-size:26px}.dyn span{font-size:10px;font-weight:400}
+.dyn em{font-size:calc(26px*var(--bodyscale,1))}.dyn span{font-size:calc(10px*var(--bodyscale,1));font-weight:400}
 .dyn[aria-pressed=true]{border-color:var(--dyn);box-shadow:inset 0 0 0 2px var(--dyn)}
 .board{background:var(--board);border-radius:20px;padding:10px;color:var(--boardText)}
 .blob{background:var(--shape);border-radius:56px 66px 58px 62px/60px 52px 66px 54px;padding:26px 18px 8px}
 .bar{display:flex;gap:8px;min-height:110px}
 #measure{min-height:130px}
-.barLabel{margin:8px 0 4px 12px;min-height:8px;font:italic 700 22px/1.1 "Glacial Indifference",sans-serif;color:var(--dyn)}
+.barLabel{margin:8px 0 4px 12px;min-height:8px;font-style:italic;font-weight:700;font-size:calc(22px*var(--bodyscale,1));line-height:1.1;color:var(--dyn)}
 .slot{background:var(--tile);border:5px solid transparent;border-radius:22px;padding:8px 2px;display:flex;align-items:center;justify-content:center;min-width:0}
 .slot:disabled{opacity:1;cursor:default}
 .slot.on{border-color:var(--select)}
 .blank{margin:0;padding:45px 10px;font-weight:700;color:var(--ink);text-align:center}
-#boardDyn{text-align:center;font-size:34px;font-style:italic;font-weight:700;color:var(--dyn);min-height:48px}
+#boardDyn{text-align:center;font-size:calc(34px*var(--bodyscale,1));font-style:italic;font-weight:700;color:var(--dyn);min-height:48px}
 .board .hint{color:var(--boardText);text-align:center}
 .sticker{padding:6px;width:62px;height:62px;background:var(--tile)}.sticker img{width:100%;height:100%}
 .filled::after{content:' •'}
-.chip b{font-size:12px;opacity:.7;margin-left:4px}
+.chip b{font-size:calc(12px*var(--bodyscale,1));opacity:.7;margin-left:4px}
 .chip[aria-pressed=true]{background:var(--primary);color:var(--primaryText);border-color:var(--primary)}
 .chip.pick{border-color:var(--select)}
-.big{font-size:44px;font-weight:700;text-align:center;color:var(--heading)}
+.big{font-size:calc(44px*var(--bodyscale,1));font-weight:700;text-align:center;color:var(--heading)}
 details{border-top:1px solid var(--cardBorder);padding:8px 0}
 summary{cursor:pointer;font-weight:700;color:var(--heading)}
 .crow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin:7px 0}
 .hex{width:96px}
+.saved{display:flex;gap:8px;align-items:center;margin:8px 0}.saved span{flex:1;min-width:0;overflow-wrap:anywhere}.saved small{display:block;color:var(--muted)}
 #fontBtn{width:100%;text-align:left;font-size:22px}
 #fontList{max-height:420px;overflow:auto;margin-top:8px;border:2px solid var(--inputBorder);border-radius:13px;padding:10px}
 .frow{display:flex;gap:6px;align-items:center;margin:6px 0}
@@ -116,6 +118,16 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
   </section>
 </div>
 <div class="work">
+  <section class="card">
+    <p class="eyebrow">My play-alongs</p>
+    <div class="row"><input type="text" id="saveName" maxlength="80" placeholder="Name this play-along" aria-label="Name of this play-along" style="flex:1;min-width:180px"><button class="primary" id="saveBtn">Save</button><button id="saveCopy" hidden>Save a copy</button><button id="newBtn">Start new</button></div>
+    <p class="hint" id="saveStatus" aria-live="polite"></p>
+    <details><summary id="savedCount">My saved play-alongs</summary>
+      <div id="savedList"></div>
+      <div class="row" style="margin-top:10px"><button id="backupBtn">Download backup file</button><button id="restoreBtn">Open backup file</button><input type="file" id="restoreFile" accept=".playalong,.json" hidden></div>
+      <p class="hint">Saved play-alongs stay in this browser on this computer. A backup file is a copy you can keep or move to another computer. It includes your song.</p>
+    </details>
+  </section>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" aria-controls="t1">1 · Rhythms</button>
     <button role="tab" aria-selected="false" aria-controls="t2">2 · Song &amp; timing</button>
@@ -196,11 +208,14 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
 
   <div id="t3" role="tabpanel" hidden>
     <section class="card">
-      <p class="eyebrow">Fonts</p><h2>Title font</h2>
-      <p class="hint">Used for headings on this page, the video title, “Wait” and “Dance Break!”.</p>
+      <p class="eyebrow">Text</p><h2>Fonts and sizes</h2>
+      <div class="row"><label for="fontPart">Change</label><select id="fontPart" style="flex:1;min-width:180px"></select></div>
+      <p class="hint">Pick a part, then its font and size.</p>
       <button id="fontBtn" aria-expanded="false" aria-controls="fontList"></button>
       <div id="fontList" hidden></div>
       <p class="hint" id="fontNote"></p>
+      <label for="textSize">Size <b id="textSizeText"></b></label><input type="range" id="textSize" step="5">
+      <button id="fontReset">Back to original font and size</button>
       <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
       <p class="hint">Only add fonts you have a license to use. An added file stays in this browser on this computer.</p>
     </section>

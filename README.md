@@ -26,6 +26,7 @@ Commit both your changes and the new `docs/index.html`. Do not edit `docs/index.
 | `src/themes.js` | Color choices and presets |
 | `src/art.js` | Corner clipart |
 | `src/fonts.js` | Title font menu and uploaded fonts |
+| `src/projects.js` | Saved play-alongs and backup files |
 
 ## Third-party pieces
 - Built-in fonts: SIL Open Font License 1.1, notices in `docs/font-licenses.txt`

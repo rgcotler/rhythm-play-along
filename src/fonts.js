@@ -55,3 +55,24 @@ export async function removeFont(id){
   const u=uploaded.get(id); if(u) document.fonts.delete(u.face); uploaded.delete(id);
   try{ await run('readwrite',s=>s.delete(id)); }catch{}
 }
+
+/* Every text area that can have its own font and size. min/max are percentages that still fit the layout. */
+export const PARTS=[
+  {key:'title',label:'Video title',where:'video',min:50,max:160,titleish:true},
+  {key:'info',label:'Rhythm and repeat line',where:'video',min:50,max:150},
+  {key:'badges',label:'BPM and delay badges',where:'video',min:50,max:140},
+  {key:'break',label:'“Wait” and “Dance Break!”',where:'video',min:50,max:130,titleish:true},
+  {key:'countdown',label:'Dance break countdown',where:'video',min:50,max:130},
+  {key:'dynamics',label:'Dynamics (p, mf, f)',where:'video',min:50,max:130},
+  {key:'beats',label:'Beat numbers (1 2 3 4)',where:'video',min:50,max:150},
+  {key:'next',label:'“Next:” label',where:'video',min:50,max:130},
+  {key:'siteTitle',label:'Page title',where:'site',min:70,max:160,titleish:true},
+  {key:'siteHeadings',label:'Section headings',where:'site',min:80,max:150,titleish:true},
+  {key:'siteText',label:'Buttons and other text',where:'site',min:80,max:130},
+];
+// The font and size in use for one part. S.titleFont is the earlier single setting, still honoured.
+export function typeOf(S,key){
+  const p=PARTS.find(x=>x.key===key), own=(p.where==='site'?S.siteType:S.type)?.[key]||{};
+  return {font:own.font||(p.titleish?S.titleFont:'glacial'),size:Math.min(p.max,Math.max(p.min,own.size||100))};
+}
+export const videoType=S=>Object.fromEntries(PARTS.filter(p=>p.where==='video').map(p=>[p.key,typeOf(S,p.key)]));

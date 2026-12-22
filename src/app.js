@@ -1,7 +1,8 @@
 import {SYMBOLS,DYNAMICS,newPattern,blankPattern,waitItem,pickupItem,danceItem,isPause,kindOf,isMeasure,measureNo,barsOf,lineOf,placeInMeasure,placeInPickup,resizePickup,startsOn,buildTimeline,remap,segAt,eventAt} from './core.js';
 import {CORNERS,STICKERS,artList,readImage} from './art.js';
 import {drawFrame,glyph,FONT} from './render.js';
-import {FONTS,fontById,familyFor,weightFor,uploaded,restoreFonts,addFont,removeFont} from './fonts.js';
+import {PARTS,typeOf,videoType,FONTS,fontById,familyFor,weightFor,uploaded,restoreFonts,addFont,removeFont} from './fonts.js';
+import {listSaved,getSaved,putSaved,deleteSaved,getSong,setSong,dataOf,markOf,toFile,fromFile} from './projects.js';
 import {Player,makeDemo} from './audio.js';
 import {exportVideo} from './export.js';
 import {SITE_FIELDS,VIDEO_FIELDS,SITE_PRESETS,VIDEO_PRESETS} from './themes.js';
@@ -21,7 +22,7 @@ const defaults=()=>({
 });
 let S=defaults();
 try{ const raw=JSON.parse(localStorage.getItem(STORE)); if(raw&&raw.project) S={...S,...raw,project:{...S.project,...raw.project},site:{...S.site,...raw.site},video:{...S.video,...raw.video},show:{...S.show,...raw.show},art:{...S.art,...raw.art}}; }catch{}
-const save=()=>{ try{ localStorage.setItem(STORE,JSON.stringify(S)); }catch{ toast('Your browser is out of storage space, so the latest change will not be remembered.'); } };
+const save=()=>{ try{ localStorage.setItem(STORE,JSON.stringify(S)); }catch{ toast('Your browser is out of storage space, so the latest change will not be remembered.'); } saveStatus(); };
 
 let tl=buildTimeline(S.project);
 let selected=0;            // pattern index, or -1 for the pickup
@@ -84,23 +85,86 @@ function jumpMeasure(dir){
 /* ---------- song ---------- */
 async function loadSong(file){
   if(!file) return;
-  try{ player.stop(); await player.ensure(); player.song=await player.ctx.decodeAudioData(await file.arrayBuffer()); songLabel=file.name; toast(''); }
+  try{ player.stop(); await player.ensure(); const bytes=await file.arrayBuffer(); player.song=await player.ctx.decodeAudioData(bytes.slice(0)); songLabel=file.name; toast(''); await keepSong({name:file.name,bytes}); }
   catch{ toast('Could not read that audio file. Please try an MP3.'); }
   $('file').value=''; refresh();
 }
 async function demoSong(){
-  player.stop(); await player.ensure(); player.song=makeDemo(player.ctx); songLabel='Demo beat (100 BPM)';
+  player.stop(); await player.ensure(); player.song=makeDemo(player.ctx); songLabel=DEMO; await keepSong({demo:true});
   S.project.patterns=[newPattern(['quarter','quarter','eighths','quarter'],1,'f'),newPattern(['half','eighths','quarter'],1,'p')];
   S.project.bpm=100; S.project.pickup.on=false; selected=0; changed();
 }
 
+/* ---------- saved play-alongs ---------- */
+const DEMO='Demo beat (100 BPM)';
+let workingSong=null, songReady=false;
+async function keepSong(song){ workingSong=song; try{ await setSong(song); }catch{ toast('This browser could not keep the song. You will need to upload it again next time.'); } saveStatus(); }
+async function restoreSong(){
+  try{
+    const song=await getSong();
+    if(song&&!player.song){ await player.ensureDecoder();
+      player.song=song.demo?makeDemo(player.ctx):await player.ctx.decodeAudioData(song.bytes.slice(0)); songLabel=song.demo?DEMO:song.name; workingSong=song; }
+  }catch{ toast('The song could not be reopened. Please upload it again.'); }
+  songReady=true; refresh(); saveStatus();
+}
+const unsaved=()=>!S.savedId||S.savedMark!==markOf(S,workingSong);
+function saveStatus(){
+  if(!songReady) return;
+  $('saveStatus').textContent=!S.savedId?'Not saved to your list yet.':unsaved()?`Changes to “${S.savedName}” are not saved yet.`:`“${S.savedName}” is saved.`;
+  $('saveCopy').hidden=!S.savedId;
+}
+const nameNow=()=>($('saveName').value.trim()||S.project.title.trim()||'Play-along').slice(0,80);
+async function savePlayAlong(asCopy){
+  const id=(!asCopy&&S.savedId)||'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  let name=nameNow(); if(asCopy&&name===S.savedName) name=(name+' (copy)').slice(0,80);
+  try{
+    await putSaved({id,name,updated:Date.now(),data:dataOf(S),song:workingSong});
+    navigator.storage?.persist?.().catch(()=>{});
+    S.savedId=id; S.savedName=name; S.savedMark=markOf(S,workingSong); $('saveName').value=name; save(); await savedUI();
+  }catch{ toast('Could not save. The browser may be out of space. Use “Download backup file” instead.'); }
+}
+// Opening or starting over replaces what is on screen, then reloads so every control matches.
+const okToReplace=()=>!unsaved()||confirm('The play-along on screen has changes that are not saved in your list. Continue and lose them?');
+async function replaceWith(data,song,meta){
+  const next={...defaults(),...data,site:S.site,gradient:S.gradient,siteType:S.siteType,...meta};
+  try{ player.stop(); await setSong(song); localStorage.setItem(STORE,JSON.stringify(next)); location.reload(); }
+  catch{ toast('Could not open it. The browser may be out of space.'); }
+}
+async function openSaved(id){
+  const rec=await getSaved(id); if(!rec||!okToReplace()) return;
+  const meta={savedId:rec.id,savedName:rec.name}; meta.savedMark=markOf({...defaults(),...rec.data},rec.song);
+  replaceWith(rec.data,rec.song,meta);
+}
+async function savedUI(){
+  let all=[]; try{ all=await listSaved(); }catch{ toast('This browser will not allow saving. Private windows often block it.'); }
+  $('savedCount').textContent=`My saved play-alongs (${all.length})`;
+  $('savedList').replaceChildren(...all.map(r=>el('div',{class:'saved'},
+    el('span',{},el('b',{},r.name),el('small',{},new Date(r.updated).toLocaleString()+(r.song?' · with song':''))),
+    el('button',{class:'btn',onclick:()=>openSaved(r.id)},'Open'),
+    el('button',{class:'danger',onclick:async()=>{ if(!confirm(`Delete “${r.name}” from your saved list? This cannot be undone.`)) return;
+      await deleteSaved(r.id); if(S.savedId===r.id){ delete S.savedId; delete S.savedName; delete S.savedMark; save(); } savedUI(); }},'Delete'))));
+  saveStatus();
+}
+function initSaved(){
+  $('saveName').value=S.savedName||'';
+  $('saveBtn').onclick=()=>savePlayAlong(false); $('saveCopy').onclick=()=>savePlayAlong(true);
+  $('newBtn').onclick=()=>{ if(okToReplace()) replaceWith({},null,{savedId:undefined,savedName:undefined,savedMark:undefined}); };
+  $('backupBtn').onclick=async()=>{ try{ const url=URL.createObjectURL(await toFile(nameNow(),S,workingSong));
+    el('a',{href:url,download:cleanName(nameNow())+'.playalong'}).click(); setTimeout(()=>URL.revokeObjectURL(url),60000); }catch{ toast('Could not make the backup file.'); } };
+  $('restoreBtn').onclick=()=>$('restoreFile').click();
+  $('restoreFile').onchange=async e=>{ const file=e.target.files[0]; e.target.value=''; if(!file) return;
+    let got; try{ got=await fromFile(file); buildTimeline(got.data.project); }catch{ return toast('That is not a play-along backup file, or it is damaged.'); }
+    if(okToReplace()) replaceWith(got.data,got.song,{savedId:undefined,savedName:got.name,savedMark:undefined}); };
+  savedUI(); restoreSong();
+}
+
 /* ---------- drawing ---------- */
-function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:{...S.video},show:{...S.show},art:artList(S.art),font:S.titleFont}; }
+function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:{...S.video},show:{...S.show},art:artList(S.art),type:videoType(S)}; }
 const screen=$('screen'), sctx=screen.getContext('2d',{alpha:false});
 let lastSeg=-2,lastKey='';
 function paint(){
   const t=player.visualPosition(), p=S.project, idle=player.status==='stopped'&&player.pos===0;
-  drawFrame(sctx,{project:p,tl,time:t,colors:S.video,show:S.show,art:artList(S.art),font:S.titleFont,focusSeg:idle?segIndexFor(selected):null,awaiting:player.status==='awaiting'});
+  drawFrame(sctx,{project:p,tl,time:t,colors:S.video,show:S.show,art:artList(S.art),type:videoType(S),focusSeg:idle?segIndexFor(selected):null,awaiting:player.status==='awaiting'});
   const end=player.end(); $('clock').textContent=`${fmt(t)} / ${fmt(end)}`; $('ms').textContent=Math.round((player.status==='awaiting'?player.songClock():t)*1000).toLocaleString()+' ms';
   $('head').style.left=(end?100*t/end:0)+'%'; $('done').style.width=$('head').style.left;
   $('timeline').setAttribute('aria-valuenow',t.toFixed(1)); $('timeline').setAttribute('aria-valuemax',end.toFixed(1)); $('timeline').setAttribute('aria-valuetext',fmt(t));
@@ -255,25 +319,43 @@ function buildColorUI(){
   }
 }
 
-/* ---------- title font ---------- */
-let pickFor=null; // which font a chosen file belongs to
-function applyFont(){
-  const r=document.documentElement.style; r.setProperty('--headfont',familyFor(S.titleFont)); r.setProperty('--headweight',weightFor(S.titleFont));
+/* ---------- fonts and text sizes ---------- */
+let pickFor=null, part='all'; // which font a chosen file belongs to; which text area is being edited
+const chosenParts=()=>part==='all'?PARTS:PARTS.filter(p=>p.key===part);
+const current=()=>typeOf(S,part==='all'?'title':part);
+function setType(change){
+  for(const p of chosenParts()){ const key=p.where==='site'?'siteType':'type'; S[key]={...S[key],[p.key]:{...S[key]?.[p.key],...change}}; }
+  save(); applyFont(); paint();
 }
-const loadTitleFont=()=>document.fonts.load(`${weightFor(S.titleFont)} 44px ${familyFor(S.titleFont)}`).catch(()=>{});
+function applyFont(){
+  const r=document.documentElement.style;
+  for(const [key,name] of [['siteTitle','title'],['siteHeadings','head'],['siteText','body']]){
+    const t=typeOf(S,key); r.setProperty('--'+name+'font',familyFor(t.font)); r.setProperty('--'+name+'scale',t.size/100);
+    if(name!=='body') r.setProperty('--'+name+'weight',weightFor(t.font));
+  }
+}
+const loadFonts=()=>Promise.all([...new Set(PARTS.map(p=>typeOf(S,p.key).font))].map(id=>document.fonts.load(`${weightFor(id)} 44px ${familyFor(id)}`).catch(()=>{})));
 const usable=f=>!f.upload||uploaded.has(f.id);
-function chooseFont(id){ S.titleFont=id; save(); applyFont(); fontUI(); loadTitleFont().then(paint); }
+function chooseFont(id){ setType({font:id}); fontUI(); loadFonts().then(paint); }
 const askFile=id=>{ pickFor=id; $('fontFile').click(); };
+function sizeUI(){
+  const ps=chosenParts(), slider=$('textSize');
+  slider.min=Math.max(...ps.map(p=>p.min)); slider.max=Math.min(...ps.map(p=>p.max)); slider.value=current().size;
+  $('textSizeText').textContent=slider.value+'%';
+}
 function fontUI(){
-  const now=fontById(S.titleFont), btn=$('fontBtn'), list=$('fontList');
-  btn.textContent=now.label+' ▾'; btn.style.fontFamily=familyFor(usable(now)?now.id:'glacial'); btn.style.fontWeight=weightFor(now.id);
-  $('fontNote').textContent=usable(now)?'':`${now.label} needs its font file on this computer. Glacial Indifference is showing for now.`;
+  const now=fontById(current().font), btn=$('fontBtn'), list=$('fontList');
+  const mixed=part==='all'&&new Set(PARTS.map(p=>typeOf(S,p.key).font)).size>1;
+  btn.textContent=(mixed?'Mixed fonts: pick one for all':now.label)+' ▾';
+  btn.style.fontFamily=familyFor(!mixed&&usable(now)?now.id:'glacial'); btn.style.fontWeight=mixed?700:weightFor(now.id);
+  const missing=[...new Set(PARTS.map(p=>fontById(typeOf(S,p.key).font)).filter(f=>!usable(f)).map(f=>f.label))];
+  $('fontNote').textContent=missing.length?`${missing.join(', ')} needs its font file on this computer. Glacial Indifference is showing for now.`:'';
   let group=''; list.replaceChildren();
   for(const f of FONTS){
     if(f.group!==group) list.append(el('p',{class:'eyebrow'},group=f.group));
     const has=uploaded.has(f.id), ok=usable(f), note=f.upload?(has?'Your file: '+uploaded.get(f.id).name:'Not included: click to add your licensed font file'):has?'Your file: '+uploaded.get(f.id).name:'';
     const sample=el('span',{class:'fname',style:`font-family:${familyFor(ok?f.id:'glacial')};font-weight:${weightFor(f.id)}`},f.label);
-    const row=el('div',{class:'frow'},el('button',{class:'fpick','data-font':f.id,'aria-pressed':String(f.id===S.titleFont),
+    const row=el('div',{class:'frow'},el('button',{class:'fpick','data-font':f.id,'aria-pressed':String(!mixed&&f.id===now.id),
       onclick:()=>{ if(!ok) return askFile(f.id); chooseFont(f.id); list.hidden=true; btn.setAttribute('aria-expanded','false'); }},
       sample, ok?el('span',{class:'fsample',style:sample.getAttribute('style')},'Clap along! 1 2 3 4'):'', note?el('small',{},note):''));
     if(has) row.append(el('button',{onclick:()=>removeFont(f.id).then(()=>{ fontUI(); applyFont(); paint(); })},'Remove file'));
@@ -282,12 +364,17 @@ function fontUI(){
   }
 }
 function initFonts(){
+  const group=(label,where)=>el('optgroup',{label},...PARTS.filter(p=>p.where===where).map(p=>el('option',{value:p.key},p.label)));
+  $('fontPart').append(el('option',{value:'all'},'All parts'),group('In the video','video'),group('On this website','site'));
+  $('fontPart').onchange=e=>{ part=e.target.value; fontUI(); sizeUI(); };
+  $('textSize').oninput=e=>{ setType({size:Number(e.target.value)}); $('textSizeText').textContent=e.target.value+'%'; };
+  $('fontReset').onclick=()=>{ for(const p of chosenParts()){ const key=p.where==='site'?'siteType':'type'; S[key]={...S[key],[p.key]:{font:'glacial',size:100}}; } save(); applyFont(); fontUI(); sizeUI(); paint(); };
   $('fontBtn').onclick=()=>{ const l=$('fontList'); l.hidden=!l.hidden; $('fontBtn').setAttribute('aria-expanded',String(!l.hidden)); };
   $('fontFile').onchange=async e=>{ const file=e.target.files[0]; e.target.value=''; if(!file||!pickFor) return;
     try{ const kept=await addFont(pickFor,file); chooseFont(pickFor); if(!kept) toast('The font works now, but this browser could not save it for next time.'); }
     catch{ toast('That file is not a font this browser can read. Use a .ttf, .otf, .woff or .woff2 file.'); } };
-  applyFont(); fontUI();
-  restoreFonts().then(()=>{ applyFont(); fontUI(); return loadTitleFont(); }).then(paint);
+  applyFont(); fontUI(); sizeUI();
+  restoreFonts().then(()=>{ applyFont(); fontUI(); return loadFonts(); }).then(paint);
 }
 
 /* ---------- export ---------- */
@@ -299,7 +386,7 @@ async function doExport(fromPlayhead){
   abort=new AbortController(); $('progressBox').hidden=false; $('result').hidden=true; $('cancel').hidden=false; refresh();
   try{
     await document.fonts.load(`700 20px "Glacial Indifference"`);
-    await loadTitleFont();
+    await loadFonts();
     await Promise.all(artList(S.art).map(a=>a.img.decode().catch(()=>{})));
     const r=await exportVideo({snapshot:snapshot(),song:player.song,volume:S.volume,from,height:S.height,signal:abort.signal,
       onProgress:(f,msg)=>{ $('pbar').value=f; $('pmsg').textContent=`${msg} (${Math.round(f*100)}%)`; }});
@@ -313,7 +400,7 @@ function nameLink(){ const a=$('download'); const n=cleanName($('filename').valu
 
 /* ---------- wiring ---------- */
 function init(){
-  applySite(); buildColorUI(); initFonts();
+  applySite(); buildColorUI(); initFonts(); initSaved();
   const tabs=[...document.querySelectorAll('[role=tab]')];
   tabs.forEach(t=>t.onclick=()=>{ tabs.forEach(x=>{ x.setAttribute('aria-selected',String(x===t)); $(x.getAttribute('aria-controls')).hidden=x!==t; }); });
   $('dynamics').append(...DYNAMICS.map(([v,name])=>el('button',{class:'dyn','data-dyn':v,title:name,onclick:()=>setDynamic(v)},el('em',{},v),el('span',{},name))));
@@ -380,7 +467,7 @@ function init(){
   $('filename').value=S.filename; $('filename').oninput=e=>{ S.filename=e.target.value; save(); nameLink(); };
   $('quality').value=S.height; $('quality').onchange=e=>{ S.height=Number(e.target.value); save(); };
   $('fromStart').onclick=()=>doExport(false); $('fromHere').onclick=()=>doExport(true); $('cancel').onclick=()=>abort?.abort();
-  $('resetAll').onclick=()=>{ if(!confirm('Reset rhythms, settings and all colors to the originals?')) return; try{localStorage.removeItem(STORE);}catch{} location.reload(); };
+  $('resetAll').onclick=()=>{ if(!confirm('Reset rhythms, settings and all colors on screen to the originals? Your saved play-alongs are kept.')) return; try{localStorage.removeItem(STORE);}catch{} setSong(null).catch(()=>{}).then(()=>location.reload()); };
   // transport + timeline
   $('play').onclick=playPause; $('go').onclick=startRhythm; $('stop').onclick=stop; $('reset').onclick=stop;
   $('restart').onclick=async()=>{ player.stop(); await playPause(); };
