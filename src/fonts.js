@@ -66,6 +66,7 @@ export const PARTS=[
   {key:'dynamics',label:'Dynamics (p, mf, f)',where:'video',min:50,max:130},
   {key:'beats',label:'Beat numbers (1 2 3 4)',where:'video',min:50,max:150},
   {key:'next',label:'“Next:” label',where:'video',min:50,max:130},
+  {key:'words',label:'Words under pictures',where:'video',min:60,max:130},
   {key:'siteTitle',label:'Page title',where:'site',min:70,max:160,titleish:true},
   {key:'siteHeadings',label:'Section headings',where:'site',min:80,max:150,titleish:true},
   {key:'siteText',label:'Buttons and other text',where:'site',min:80,max:130},

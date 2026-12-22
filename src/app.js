@@ -161,7 +161,7 @@ function initSaved(){
 }
 
 /* ---------- drawing ---------- */
-const videoColors=()=>({...S.video,icons:iconSet(S.icons)});
+const videoColors=()=>({...S.video,icons:iconSet(S.icons,typeOf(S,'words'))});
 function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:videoColors(),show:{...S.show},art:artList(S.art),type:videoType(S)}; }
 const screen=$('screen'), sctx=screen.getContext('2d',{alpha:false});
 let lastSeg=-2,lastKey='';
@@ -182,7 +182,7 @@ function canvasGlyph(type,w,h,note,colors){
   const cv=el('canvas',{width:w*2,height:h*2,style:`width:100%;max-width:${w}px;height:auto`,'aria-hidden':'true'}); const c=cv.getContext('2d'); c.scale(2,2);
   glyph(c,type,0,0,w,h,note,colors); return cv;
 }
-const editColors=()=>({ink:S.site.ink,highlight:S.site.select,restLine:S.site.muted,icons:iconSet(S.icons)});
+const editColors=()=>({ink:S.site.ink,highlight:S.site.select,restLine:S.site.muted,icons:iconSet(S.icons,typeOf(S,'words'))});
 // Elements are only rebuilt when their content changes, so a click is never lost to a redraw
 // (for example when leaving a number box triggers an update just as you press a button).
 const stamps=new Map();
@@ -386,15 +386,23 @@ function initPictures(){
   let slot='main';
   const ui=()=>{
     const on=!!S.icons.on;
+    $('twoOne').setAttribute('aria-pressed',String(!!S.icons.oneForTwo)); $('twoTwo').setAttribute('aria-pressed',String(!S.icons.oneForTwo));
+    $('showWords').checked=!!S.icons.showWords;
     $('useNotes').setAttribute('aria-pressed',String(!on)); $('usePics').setAttribute('aria-pressed',String(on)); $('picBox').hidden=!on;
     $('picSlots').replaceChildren(...PIC_SLOTS.map(([key,label])=>{ const src=S.icons.pics[key];
       return el('div',{class:'saved'},el('span',{class:'thumb'},src?el('img',{src,alt:''}):''),el('span',{},el('b',{},label),
         el('small',{},src?'Your picture':key==='main'?'Hearts until you add one':key==='rest'?'Empty circle until you add one':'Uses the main picture')),
         el('button',{class:'upload','data-slot':key,onclick:()=>{ slot=key; $('picFile').click(); }},'Upload'),
-        src?el('button',{onclick:()=>set(key,null)},'Remove'):''); }));
+        src?el('button',{onclick:()=>set(key,null)},'Remove'):'',
+        S.icons.showWords?el('input',{type:'text',class:'word','data-word':key,maxLength:24,value:S.icons.words?.[key]||'','aria-label':'Word for '+label,
+          placeholder:{main:'Word, e.g. pear',eighths:'Word, e.g. ap-ple',sixteenths:'Word, e.g. wa-ter-mel-on',rest:'Word, e.g. shh'}[key]||'Word',
+          oninput:e=>{ S.icons={...S.icons,words:{...S.icons.words,[key]:e.target.value}}; save(); refresh(); }}):''); }));
   };
   const set=(key,src)=>{ const pics={...S.icons.pics}; if(src) pics[key]=src; else delete pics[key]; S.icons={...S.icons,pics}; save(); ui(); refresh(); };
+  const option=change=>{ S.icons={...S.icons,...change}; save(); ui(); refresh(); };
   const mode=on=>{ S.icons={...S.icons,on}; save(); ui(); refresh(); };
+  $('twoOne').onclick=()=>option({oneForTwo:true}); $('twoTwo').onclick=()=>option({oneForTwo:false});
+  $('showWords').onchange=e=>option({showWords:e.target.checked});
   $('useNotes').onclick=()=>mode(false); $('usePics').onclick=()=>mode(true);
   $('picStickers').append(...Object.entries(STICKERS).map(([name,src])=>el('button',{class:'sticker',title:name,'aria-label':'Use '+name+' as the main picture',onclick:()=>set('main',src)},el('img',{src,alt:''}))));
   $('picFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; try{ set(slot,await readImage(f)); }catch{ toast('Could not read that picture. Try a PNG or JPG.'); } };

@@ -32,6 +32,7 @@ export async function fromFile(file){
   for(const k of Object.keys(data.art||{})) if(data.art[k]&&!String(data.art[k].src).startsWith('data:image/')) data.art[k]=null;
   for(const [k,v] of Object.entries(data.icons?.pics||{})) if(!String(v).startsWith('data:image/')) delete data.icons.pics[k];
   if(data.icons&&!data.icons.pics) data.icons.pics={};
+  if(data.icons) data.icons.words=Object.fromEntries(Object.entries(data.icons.words||{}).map(([k,v])=>[k,String(v).slice(0,24)]));
   const song=!f.song?null:f.song.demo?{demo:true}:{name:String(f.song.name),bytes:fromBase64(f.song.base64)};
   return {name:String(f.name||'Play-along').slice(0,80),data,song};
 }
