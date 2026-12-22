@@ -386,7 +386,6 @@ function initPictures(){
   let slot='main';
   const ui=()=>{
     const on=!!S.icons.on;
-    $('twoOne').setAttribute('aria-pressed',String(!!S.icons.oneForTwo)); $('twoTwo').setAttribute('aria-pressed',String(!S.icons.oneForTwo));
     $('showWords').checked=!!S.icons.showWords;
     $('useNotes').setAttribute('aria-pressed',String(!on)); $('usePics').setAttribute('aria-pressed',String(on)); $('picBox').hidden=!on;
     $('picSlots').replaceChildren(...PIC_SLOTS.map(([key,label])=>{ const src=S.icons.pics[key];
@@ -396,12 +395,13 @@ function initPictures(){
         src?el('button',{onclick:()=>set(key,null)},'Remove'):'',
         S.icons.showWords?el('input',{type:'text',class:'word','data-word':key,maxLength:24,value:S.icons.words?.[key]||'','aria-label':'Word for '+label,
           placeholder:{main:'Word, e.g. pear',eighths:'Word, e.g. ap-ple',sixteenths:'Word, e.g. wa-ter-mel-on',rest:'Word, e.g. shh'}[key]||'Word',
-          oninput:e=>{ S.icons={...S.icons,words:{...S.icons.words,[key]:e.target.value}}; save(); refresh(); }}):''); }));
+          oninput:e=>{ S.icons={...S.icons,words:{...S.icons.words,[key]:e.target.value}}; save(); refresh(); }}):'',
+        key==='eighths'?el('div',{class:'row two'},el('b',{},'Show this 2-sound beat as:'),
+          ...[[true,'twoOne','1 picture'],[false,'twoTwo','2 pictures']].map(([one,id,text])=>el('button',{class:'toggle',id,'aria-pressed':String(!!S.icons.oneForTwo===one),onclick:()=>option({oneForTwo:one})},text))):''); }));
   };
-  const set=(key,src)=>{ const pics={...S.icons.pics}; if(src) pics[key]=src; else delete pics[key]; S.icons={...S.icons,pics}; save(); ui(); refresh(); };
+  const set=(key,src)=>{ const pics={...S.icons.pics}; if(src) pics[key]=src; else delete pics[key]; S.icons={...S.icons,pics,...(key==='eighths'&&src?{oneForTwo:true}:{})}; save(); ui(); refresh(); };
   const option=change=>{ S.icons={...S.icons,...change}; save(); ui(); refresh(); };
   const mode=on=>{ S.icons={...S.icons,on}; save(); ui(); refresh(); };
-  $('twoOne').onclick=()=>option({oneForTwo:true}); $('twoTwo').onclick=()=>option({oneForTwo:false});
   $('showWords').onchange=e=>option({showWords:e.target.checked});
   $('useNotes').onclick=()=>mode(false); $('usePics').onclick=()=>mode(true);
   $('picStickers').append(...Object.entries(STICKERS).map(([name,src])=>el('button',{class:'sticker',title:name,'aria-label':'Use '+name+' as the main picture',onclick:()=>set('main',src)},el('img',{src,alt:''}))));
