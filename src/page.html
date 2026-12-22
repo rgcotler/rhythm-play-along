@@ -11,6 +11,7 @@
 body{margin:0;min-height:100vh;background:var(--pagefill,#e0f2fe) fixed;color:var(--text);font-size:16px;line-height:1.4}
 header{text-align:center;padding:22px 16px 10px}
 header .eyebrow{font-size:13px}
+h1,h2{font-family:var(--headfont,"Glacial Indifference",sans-serif);font-weight:var(--headweight,700)}
 h1{margin:2px 0;font-size:clamp(28px,4vw,42px);color:var(--heading)}
 h2{margin:0 0 10px;font-size:21px;color:var(--heading)}
 header p{margin:0}
@@ -46,6 +47,7 @@ label.check{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
 #segs i{min-width:0;overflow:hidden;font-style:normal;font-size:11px;text-align:center;line-height:34px;border-right:1px solid var(--card);color:var(--heading)}
 #segs i.odd{background:color-mix(in srgb,var(--slider) 16%,transparent)}
 #segs i.intro{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--muted) 30%,transparent) 6px 12px)}
+#segs i.dance{background:color-mix(in srgb,var(--play) 40%,transparent)}
 #segs i.pu{background:var(--select)}
 #done{position:absolute;left:0;top:0;bottom:0;background:var(--slider);opacity:.28;pointer-events:none;border-radius:10px 0 0 10px}
 #head{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;background:var(--slider);border-radius:4px;pointer-events:none}
@@ -81,6 +83,12 @@ details{border-top:1px solid var(--cardBorder);padding:8px 0}
 summary{cursor:pointer;font-weight:700;color:var(--heading)}
 .crow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin:7px 0}
 .hex{width:96px}
+#fontBtn{width:100%;text-align:left;font-size:22px}
+#fontList{max-height:420px;overflow:auto;margin-top:8px;border:2px solid var(--inputBorder);border-radius:13px;padding:10px}
+.frow{display:flex;gap:6px;align-items:center;margin:6px 0}
+.fpick{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.fpick[aria-pressed=true]{border-color:var(--select);box-shadow:0 0 0 3px color-mix(in srgb,var(--select) 30%,transparent)}
+.fname{font-size:22px}.fsample{font-size:16px}.fpick small{font-weight:400;font-size:12px;opacity:.75}
 progress{width:100%;height:14px;accent-color:var(--slider)}
 #resultVideo{width:100%;border-radius:12px;margin-top:10px;background:#000}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--danger);color:var(--dangerText);padding:12px 18px;border-radius:14px;font-weight:700;z-index:9;max-width:92vw}
@@ -135,11 +143,11 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
       <div class="row" id="lengthRow" style="margin-bottom:10px"><span>Length</span><button class="toggle" id="bars1">1 measure (4 beats)</button><button class="toggle" id="bars2">2 measures (8 beats)</button></div>
       <div class="board"><div class="blob"><div id="measure"></div><div id="boardDyn"></div></div><p class="hint" id="boardHint"></p></div>
       <div class="row" id="chips" style="margin-top:12px"></div>
-      <div class="row" style="margin-top:8px"><button id="add">＋ Add rhythm</button><button id="addBlank">＋ Blank 4-Beat Slide</button><button id="addWait">＋ Wait here</button><button id="addPickup">＋ Pickup here</button></div>
-      <p class="hint">“Wait here” and “Pickup here” go right after the selected item. Drag the buttons above to reorder.</p>
+      <div class="row" style="margin-top:8px"><button id="add">＋ Add rhythm</button><button id="addBlank">＋ Blank 4-Beat Slide</button><button id="addWait">＋ Wait here</button><button id="addDance">＋ Dance break here</button><button id="addPickup">＋ Pickup here</button></div>
+      <p class="hint">“Wait here”, “Dance break here” and “Pickup here” go right after the selected item. Drag the buttons above to reorder.</p>
       <div class="row" id="patternSettings" style="margin-top:12px">
         <span class="row" id="repeatGroup"><label for="repeats">Repeat</label><input type="number" id="repeats" min="1" max="99"><span>times</span></span>
-        <span class="row" id="waitGroup"><label for="waitSec">Wait for</label><input type="number" id="waitSec" min="0.05" max="600" step="0.05"><span>seconds</span></span>
+        <span class="row" id="waitGroup"><label for="waitSec" id="waitLabel">Wait for</label><input type="number" id="waitSec" min="0.05" max="600" step="0.05"><span>seconds</span></span>
         <span class="row" id="midPickGroup"><label for="midCount">Pickup length</label><input type="number" id="midCount" min="1" max="15"><select id="midSize" aria-label="Pickup unit"><option value="4">quarter-note beats</option><option value="2">eighth notes</option><option value="1">sixteenth notes</option></select><span class="hint" id="midInfo"></span></span>
         <button id="up">Move up</button><button id="down">Move down</button><button class="danger" id="del">Delete</button>
       </div>
@@ -164,6 +172,7 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
       <p class="hint" id="songName"></p>
       <div class="row"><button id="previewSong">▶ Preview song</button><button id="pausePreview">❚❚ Pause preview</button></div>
       <label for="volume">Song volume <b id="volText"></b></label><input type="range" id="volume" min="0" max="100">
+      <label class="check"><input type="checkbox" id="ticksOn">Rhythm ticks (the tap sound on each note)</label>
     </section>
     <section class="card">
       <p class="eyebrow">Tempo control</p><h2>Starting BPM</h2>
@@ -186,6 +195,15 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
   </div>
 
   <div id="t3" role="tabpanel" hidden>
+    <section class="card">
+      <p class="eyebrow">Fonts</p><h2>Title font</h2>
+      <p class="hint">Used for headings on this page, the video title, “Wait” and “Dance Break!”.</p>
+      <button id="fontBtn" aria-expanded="false" aria-controls="fontList"></button>
+      <div id="fontList" hidden></div>
+      <p class="hint" id="fontNote"></p>
+      <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+      <p class="hint">Only add fonts you have a license to use. An added file stays in this browser on this computer.</p>
+    </section>
     <section class="card">
       <p class="eyebrow">Video content</p><h2>What appears in the video</h2>
       <label for="title">Video title</label> <input type="text" id="title" maxlength="80" style="width:100%">
@@ -223,7 +241,7 @@ progress{width:100%;height:14px;accent-color:var(--slider)}
   <div id="t4" role="tabpanel" hidden>
     <section class="card">
       <p class="eyebrow">Export video</p><h2>Download your play-along</h2>
-      <p class="hint">Notation, dynamics, taps and your song, in sync. The song’s file name is never put in the video or the download name.</p>
+      <p class="hint">Notation, dynamics, ticks and your song, in sync. The song’s file name is never put in the video or the download name.</p>
       <div class="row"><label for="filename">File name</label><input type="text" id="filename" style="flex:1;min-width:180px"></div>
       <div class="row" style="margin-top:8px"><label for="quality">Quality</label><select id="quality"><option value="720">720p HD</option><option value="1080">1080p Full HD</option></select></div>
       <p class="hint">Playback clock: <span class="clock" id="ms">0 ms</span></p>

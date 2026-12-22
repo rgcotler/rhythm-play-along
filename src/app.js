@@ -1,6 +1,7 @@
-import {SYMBOLS,DYNAMICS,newPattern,blankPattern,waitItem,pickupItem,kindOf,isMeasure,measureNo,barsOf,lineOf,placeInMeasure,placeInPickup,resizePickup,startsOn,buildTimeline,remap,segAt,eventAt} from './core.js';
+import {SYMBOLS,DYNAMICS,newPattern,blankPattern,waitItem,pickupItem,danceItem,isPause,kindOf,isMeasure,measureNo,barsOf,lineOf,placeInMeasure,placeInPickup,resizePickup,startsOn,buildTimeline,remap,segAt,eventAt} from './core.js';
 import {CORNERS,STICKERS,artList,readImage} from './art.js';
 import {drawFrame,glyph,FONT} from './render.js';
+import {FONTS,fontById,familyFor,weightFor,uploaded,restoreFonts,addFont,removeFont} from './fonts.js';
 import {Player,makeDemo} from './audio.js';
 import {exportVideo} from './export.js';
 import {SITE_FIELDS,VIDEO_FIELDS,SITE_PRESETS,VIDEO_PRESETS} from './themes.js';
@@ -11,12 +12,12 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const STORE='rhythm-play-along-v2';
 
 const defaults=()=>({
-  project:{title:'Rhythm Play-Along',dynamicsOn:true,bpm:90,delay:0,startMode:'automatic',
+  project:{title:'Rhythm Play-Along',dynamicsOn:true,ticksOn:true,bpm:90,delay:0,startMode:'automatic',
     pickup:{on:false,units:4,slots:['quarter'],dynamic:null},
     patterns:[newPattern(['quarter','quarter','eighths','quarter'],4,'f'),newPattern(['half','eighths','quarter'],2,'mf'),newPattern(['quarterRest','halfRest','eighths'],2,'p')]},
   site:{...SITE_PRESETS.Original}, video:{...VIDEO_PRESETS.Original}, gradient:true,
   show:{title:true,info:true,bpm:true,delay:false,beats:true,next:true,progress:true},
-  art:{tl:null,tr:null,bl:null,br:null}, volume:.8, filename:'rhythm-play-along', height:720,
+  art:{tl:null,tr:null,bl:null,br:null}, titleFont:'glacial', volume:.8, filename:'rhythm-play-along', height:720,
 });
 let S=defaults();
 try{ const raw=JSON.parse(localStorage.getItem(STORE)); if(raw&&raw.project) S={...S,...raw,project:{...S.project,...raw.project},site:{...S.site,...raw.site},video:{...S.video,...raw.video},show:{...S.show,...raw.show},art:{...S.art,...raw.art}}; }catch{}
@@ -47,7 +48,7 @@ function retimed(fn){ const t=player.position(), old=tl; fn(); const next=buildT
 const setBpm=v=>{ if(!Number.isFinite(v)) return refresh(); retimed(()=>S.project.bpm=clamp(Math.round(v),40,240)); };
 const setDelay=v=>{ if(!Number.isFinite(v)) return refresh(); S.project.delay=clamp(Math.round(v*20)/20,0,600); changed(); if(player.status==='playing') player.reschedule(player.position()); };
 function place(i,type,bar=0){
-  const c=cur(); if(c.blank||kindOf(c)==='wait') return;
+  const c=cur(); if(c.blank||isPause(kindOf(c))) return;
   if(isPickSel()){ if(SYMBOLS[type].units>c.units) return toast('That value is longer than this pickup. Make the pickup longer first.'); c.slots=placeInPickup(c.slots,i,type); }
   else { const key=bar===1?'slots2':'slots'; c[key]=placeInMeasure(c[key],i,type); }
   dynBar=bar; slotSel=null; changed();
@@ -94,12 +95,12 @@ async function demoSong(){
 }
 
 /* ---------- drawing ---------- */
-function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:{...S.video},show:{...S.show},art:artList(S.art)}; }
+function snapshot(){ return {project:structuredClone(S.project),tl:buildTimeline(S.project),colors:{...S.video},show:{...S.show},art:artList(S.art),font:S.titleFont}; }
 const screen=$('screen'), sctx=screen.getContext('2d',{alpha:false});
 let lastSeg=-2,lastKey='';
 function paint(){
   const t=player.visualPosition(), p=S.project, idle=player.status==='stopped'&&player.pos===0;
-  drawFrame(sctx,{project:p,tl,time:t,colors:S.video,show:S.show,art:artList(S.art),focusSeg:idle?segIndexFor(selected):null,awaiting:player.status==='awaiting'});
+  drawFrame(sctx,{project:p,tl,time:t,colors:S.video,show:S.show,art:artList(S.art),font:S.titleFont,focusSeg:idle?segIndexFor(selected):null,awaiting:player.status==='awaiting'});
   const end=player.end(); $('clock').textContent=`${fmt(t)} / ${fmt(end)}`; $('ms').textContent=Math.round((player.status==='awaiting'?player.songClock():t)*1000).toLocaleString()+' ms';
   $('head').style.left=(end?100*t/end:0)+'%'; $('done').style.width=$('head').style.left;
   $('timeline').setAttribute('aria-valuenow',t.toFixed(1)); $('timeline').setAttribute('aria-valuemax',end.toFixed(1)); $('timeline').setAttribute('aria-valuetext',fmt(t));
@@ -120,7 +121,7 @@ const editColors=()=>({ink:S.site.ink,highlight:S.site.select,restLine:S.site.mu
 const stamps=new Map();
 const stale=(node,key)=>{ if(stamps.get(node)===key) return false; stamps.set(node,key); return true; };
 function drawPalette(){
-  const box=$('palette'), c=cur(), locked=player.status==='playing'||!!c.blank||kindOf(c)==='wait';
+  const box=$('palette'), c=cur(), locked=player.status==='playing'||!!c.blank||isPause(kindOf(c));
   if(!box.children.length) for(const [type,s] of Object.entries(SYMBOLS)){
     box.append(el('button',{class:'sym','data-type':type,onclick:()=>{ if(slotSel!==null) return place(slotSel%100,type,Math.floor(slotSel/100)); armed=armed===type?null:type; refresh(); }},
       el('canvas',{width:140,height:152,style:'width:100%;max-width:70px;height:auto','aria-hidden':'true'}), el('span',{},s.label), el('small',{},s.units===8?'2 beats':s.units===2?'½ beat':s.units===1?'¼ beat':'1 beat')));
@@ -139,6 +140,7 @@ function drawBoard(ev,playBar=0){
   const c=cur(), board=$('measure'), locked=player.status==='playing', bars=barCount();
   if(!stale(board,JSON.stringify([selected,c.id,c.seconds,c.units,c.slots,c.slots2,c.dynamic,c.dynamic2,bars,c.blank,S.project.dynamicsOn,slotSel,locked,ev&&[ev.slot,ev.note],playBar,editColors()]))) return;
   board.replaceChildren();
+  if(kindOf(c)==='dance'){ board.append(el('p',{class:'blank'},`Dance break for ${c.seconds} s — the song plays on while students dance.`)); return; }
   if(kindOf(c)==='wait'){ board.append(el('p',{class:'blank'},`Waiting ${c.seconds} s — the song plays on while students get ready.`)); return; }
   if(c.blank){ board.append(el('p',{class:'blank'},`Blank ${bars*4}-beat slide — students wait with no notes or rests.`)); return; }
   const total=isPickSel()?unitsNow():16;
@@ -160,16 +162,17 @@ function refresh(){
   if(selected<0&&!p.pickup.on) selected=0;
   if(selected>=p.patterns.length) selected=p.patterns.length-1;
   const c=cur(), isStart=selected<0, kind=isStart?'startPickup':kindOf(c), isPick=isPickSel(), many=p.patterns.filter(isMeasure).length;
-  if(armed&&(c.blank||kind==='wait'||(!isPick&&SYMBOLS[armed].pickupOnly)||(isPick&&SYMBOLS[armed].units>c.units))) armed=null;
+  if(armed&&(c.blank||isPause(kind)||(!isPick&&SYMBOLS[armed].pickupOnly)||(isPick&&SYMBOLS[armed].units>c.units))) armed=null;
   drawPalette(); drawBoard(null);
-  $('boardTitle').textContent=isStart?'Pickup (before measure 1)':kind==='wait'?'Wait':kind==='pickup'?'Pickup (mid-song)':c.blank?`Blank slide · ${measureNo(p.patterns,selected)} of ${many}`:`Rhythm ${measureNo(p.patterns,selected)} of ${many}`;
-  $('boardDyn').textContent=(p.dynamicsOn&&c.dynamic)||''; $('boardDyn').hidden=!p.dynamicsOn||kind==='wait'||barCount()===2;
+  $('boardTitle').textContent=isStart?'Pickup (before measure 1)':kind==='wait'?'Wait':kind==='dance'?'Dance break':kind==='pickup'?'Pickup (mid-song)':c.blank?`Blank slide · ${measureNo(p.patterns,selected)} of ${many}`:`Rhythm ${measureNo(p.patterns,selected)} of ${many}`;
+  $('boardDyn').textContent=(p.dynamicsOn&&c.dynamic)||''; $('boardDyn').hidden=!p.dynamicsOn||isPause(kind)||barCount()===2;
   $('lengthRow').hidden=isStart||!isMeasure(c);
   [1,2].forEach(n=>{ $('bars'+n).setAttribute('aria-pressed',String(barCount()===n)); $('bars'+n).disabled=playing; });
   $('dynTarget').hidden=barCount()!==2;
   [0,1].forEach(b=>$('dynBar'+b).setAttribute('aria-pressed',String(curBar()===b)));
+  $('ticksOn').checked=p.ticksOn!==false;
   $('dynOn').checked=p.dynamicsOn; $('dynBody').hidden=!p.dynamicsOn;
-  $('boardHint').textContent=playing?'Pause to edit.':c.blank||kind==='wait'?'':armed?`${SYMBOLS[armed].label} selected — tap a position to place it.`:slotSel!==null?`Position ${slotSel%100+1} selected — tap a rhythm above.`:'Tap a rhythm, then tap a position. Or tap a position first.';
+  $('boardHint').textContent=playing?'Pause to edit.':c.blank||isPause(kind)?'':armed?`${SYMBOLS[armed].label} selected — tap a position to place it.`:slotSel!==null?`Position ${slotSel%100+1} selected — tap a rhythm above.`:'Tap a rhythm, then tap a position. Or tap a position first.';
   // chips
   const chips=$('chips');
   if(stale(chips,JSON.stringify([selected,p.pickup.on,p.patterns.map(x=>[x.id,x.repeats,x.blank,x.seconds,x.bpm,x.bars])]))){ chips.replaceChildren();
@@ -177,14 +180,14 @@ function refresh(){
   p.patterns.forEach((pt,i)=>chips.append(el('button',{class:'chip','aria-pressed':String(i===selected),draggable:true,
     ondragstart:e=>{e.dataTransfer.setData('text/plain',String(i));}, ondragover:e=>e.preventDefault(),
     ondrop:e=>{e.preventDefault(); const f=Number(e.dataTransfer.getData('text/plain')); if(Number.isInteger(f)) move(f,i);},
-    onclick:()=>select(i)},kindOf(pt)==='wait'?`Wait ${pt.seconds}s`:kindOf(pt)==='pickup'?'Pickup':pt.blank?`Blank ${barsOf(pt)*4}-Beat`:`Rhythm ${measureNo(p.patterns,i)}`,
+    onclick:()=>select(i)},kindOf(pt)==='wait'?`Wait ${pt.seconds}s`:kindOf(pt)==='dance'?`Dance ${pt.seconds}s`:kindOf(pt)==='pickup'?'Pickup':pt.blank?`Blank ${barsOf(pt)*4}-Beat`:`Rhythm ${measureNo(p.patterns,i)}`,
     isMeasure(pt)?el('b',{},'×'+pt.repeats):'', barsOf(pt)===2&&!pt.blank?el('b',{},'8 beats'):'', i>0&&pt.bpm?el('b',{},`→ ${pt.bpm} BPM`):''))); }
   // settings for the selected item
   $('patternSettings').hidden=isStart;
   if(!isStart){
-    $('repeatGroup').hidden=!isMeasure(c); $('waitGroup').hidden=kind!=='wait'; $('midPickGroup').hidden=kind!=='pickup';
+    $('repeatGroup').hidden=!isMeasure(c); $('waitGroup').hidden=!isPause(kind); $('waitLabel').textContent=kind==='dance'?'Dance for':'Wait for'; $('midPickGroup').hidden=kind!=='pickup';
     if(document.activeElement!==$('repeats')) $('repeats').value=c.repeats;
-    if(kind==='wait'&&document.activeElement!==$('waitSec')) $('waitSec').value=c.seconds;
+    if(isPause(kind)&&document.activeElement!==$('waitSec')) $('waitSec').value=c.seconds;
     if(kind==='pickup'){ const size=c.units%4===0?4:c.units%2===0?2:1; if(document.activeElement!==$('midCount')) $('midCount').value=c.units/size; $('midSize').value=size; $('midCount').max=Math.floor(15/size); $('midInfo').textContent=`Starts on ${startsOn(c.units)}.`; }
     for(const id of ['up','down','del','repeats','waitSec','midCount','midSize','tempoOn','tempoBpm']) $(id).disabled=playing;
     $('up').disabled=playing||selected===0; $('down').disabled=playing||selected>=p.patterns.length-1;
@@ -192,9 +195,9 @@ function refresh(){
   }
   $('tempoRow').hidden=isStart||selected===0;
   if(!isStart){ $('tempoOn').checked=!!c.bpm; $('tempoBpmGroup').hidden=!c.bpm; if(c.bpm&&document.activeElement!==$('tempoBpm')) $('tempoBpm').value=c.bpm; }
-  for(const id of ['add','addBlank','addWait','addPickup','clearDyn']) $(id).disabled=playing;
+  for(const id of ['add','addBlank','addWait','addDance','addPickup','clearDyn']) $(id).disabled=playing;
   $('clearDyn').disabled=playing||!curDyn();
-  document.querySelectorAll('[data-dyn]').forEach(b=>{ b.setAttribute('aria-pressed',String(curDyn()===b.dataset.dyn)); b.disabled=playing||c.blank||kind==='wait'; });
+  document.querySelectorAll('[data-dyn]').forEach(b=>{ b.setAttribute('aria-pressed',String(curDyn()===b.dataset.dyn)); b.disabled=playing||c.blank||isPause(kind); });
   const beats=tl.segs.reduce((a,s)=>a+s.beats,0), end=player.end();
   $('total').textContent=`Activity total: ${beats} beats · ${end.toFixed(1)} s including a ${p.delay.toFixed(2)} s start delay.`;
   // pickup panel
@@ -209,7 +212,7 @@ function refresh(){
   $('saveCue').hidden=cueTime===null;
   if(cueTime!==null) $('saveCue').textContent=`Use my last cue as the start delay (${(cueTime+p.delay).toFixed(2)} s)`;
   // song
-  $('songName').textContent=songLabel?`Loaded: ${songLabel}`:'No song yet. Without one you hear (and export) only the taps.';
+  $('songName').textContent=songLabel?`Loaded: ${songLabel}`:p.ticksOn===false?'No song yet, and ticks are off, so there is no sound.':'No song yet. Without one you hear (and export) only the ticks.';
   $('uploadBtn').textContent=songLabel?'Replace MP3':'Upload MP3';
   $('previewSong').disabled=$('pausePreview').disabled=!player.song||playing||awaiting;
   // transport
@@ -219,8 +222,8 @@ function refresh(){
   // timeline blocks
   const bar=$('segs'); bar.replaceChildren();
   if(p.delay>0) bar.append(el('i',{class:'intro',style:`flex:${p.delay} 0 0`,title:'Start delay'}));
-  tl.segs.forEach(s=>bar.append(el('i',{class:s.kind==='pickup'?'pu':s.kind==='wait'?'intro':(s.pattern%2?'odd':''),style:`flex:${s.dur} 0 0`,
-    title:(s.kind==='pickup'?'Pickup':s.kind==='wait'?'Wait':`Measure ${s.number}`)+` · ${s.bpm} BPM`},s.kind==='measure'&&(tl.segs.length<=24||s.repeat===0)?String(s.number):'')));
+  tl.segs.forEach(s=>bar.append(el('i',{class:s.kind==='pickup'?'pu':s.kind==='wait'?'intro':s.kind==='dance'?'dance':(s.pattern%2?'odd':''),style:`flex:${s.dur} 0 0`,
+    title:(s.kind==='pickup'?'Pickup':s.kind==='wait'?'Wait':s.kind==='dance'?'Dance break':`Measure ${s.number}`)+` · ${s.bpm} BPM`},s.kind==='measure'&&(tl.segs.length<=24||s.repeat===0)?String(s.number):'')));
   paint();
 }
 
@@ -252,6 +255,41 @@ function buildColorUI(){
   }
 }
 
+/* ---------- title font ---------- */
+let pickFor=null; // which font a chosen file belongs to
+function applyFont(){
+  const r=document.documentElement.style; r.setProperty('--headfont',familyFor(S.titleFont)); r.setProperty('--headweight',weightFor(S.titleFont));
+}
+const loadTitleFont=()=>document.fonts.load(`${weightFor(S.titleFont)} 44px ${familyFor(S.titleFont)}`).catch(()=>{});
+const usable=f=>!f.upload||uploaded.has(f.id);
+function chooseFont(id){ S.titleFont=id; save(); applyFont(); fontUI(); loadTitleFont().then(paint); }
+const askFile=id=>{ pickFor=id; $('fontFile').click(); };
+function fontUI(){
+  const now=fontById(S.titleFont), btn=$('fontBtn'), list=$('fontList');
+  btn.textContent=now.label+' ▾'; btn.style.fontFamily=familyFor(usable(now)?now.id:'glacial'); btn.style.fontWeight=weightFor(now.id);
+  $('fontNote').textContent=usable(now)?'':`${now.label} needs its font file on this computer. Glacial Indifference is showing for now.`;
+  let group=''; list.replaceChildren();
+  for(const f of FONTS){
+    if(f.group!==group) list.append(el('p',{class:'eyebrow'},group=f.group));
+    const has=uploaded.has(f.id), ok=usable(f), note=f.upload?(has?'Your file: '+uploaded.get(f.id).name:'Not included: click to add your licensed font file'):has?'Your file: '+uploaded.get(f.id).name:'';
+    const sample=el('span',{class:'fname',style:`font-family:${familyFor(ok?f.id:'glacial')};font-weight:${weightFor(f.id)}`},f.label);
+    const row=el('div',{class:'frow'},el('button',{class:'fpick','data-font':f.id,'aria-pressed':String(f.id===S.titleFont),
+      onclick:()=>{ if(!ok) return askFile(f.id); chooseFont(f.id); list.hidden=true; btn.setAttribute('aria-expanded','false'); }},
+      sample, ok?el('span',{class:'fsample',style:sample.getAttribute('style')},'Clap along! 1 2 3 4'):'', note?el('small',{},note):''));
+    if(has) row.append(el('button',{onclick:()=>removeFont(f.id).then(()=>{ fontUI(); applyFont(); paint(); })},'Remove file'));
+    else if(f.optionalUpload) row.append(el('button',{title:'Use your own licensed Cooper Black file',onclick:()=>askFile(f.id)},'Add file'));
+    list.append(row);
+  }
+}
+function initFonts(){
+  $('fontBtn').onclick=()=>{ const l=$('fontList'); l.hidden=!l.hidden; $('fontBtn').setAttribute('aria-expanded',String(!l.hidden)); };
+  $('fontFile').onchange=async e=>{ const file=e.target.files[0]; e.target.value=''; if(!file||!pickFor) return;
+    try{ const kept=await addFont(pickFor,file); chooseFont(pickFor); if(!kept) toast('The font works now, but this browser could not save it for next time.'); }
+    catch{ toast('That file is not a font this browser can read. Use a .ttf, .otf, .woff or .woff2 file.'); } };
+  applyFont(); fontUI();
+  restoreFonts().then(()=>{ applyFont(); fontUI(); return loadTitleFont(); }).then(paint);
+}
+
 /* ---------- export ---------- */
 const cleanName=s=>(s.replace(/\.(mp4|webm)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'-').replace(/^[.\s-]+|[.\s]+$/g,'').slice(0,100))||'rhythm-play-along';
 async function doExport(fromPlayhead){
@@ -261,6 +299,7 @@ async function doExport(fromPlayhead){
   abort=new AbortController(); $('progressBox').hidden=false; $('result').hidden=true; $('cancel').hidden=false; refresh();
   try{
     await document.fonts.load(`700 20px "Glacial Indifference"`);
+    await loadTitleFont();
     await Promise.all(artList(S.art).map(a=>a.img.decode().catch(()=>{})));
     const r=await exportVideo({snapshot:snapshot(),song:player.song,volume:S.volume,from,height:S.height,signal:abort.signal,
       onProgress:(f,msg)=>{ $('pbar').value=f; $('pmsg').textContent=`${msg} (${Math.round(f*100)}%)`; }});
@@ -274,7 +313,7 @@ function nameLink(){ const a=$('download'); const n=cleanName($('filename').valu
 
 /* ---------- wiring ---------- */
 function init(){
-  applySite(); buildColorUI();
+  applySite(); buildColorUI(); initFonts();
   const tabs=[...document.querySelectorAll('[role=tab]')];
   tabs.forEach(t=>t.onclick=()=>{ tabs.forEach(x=>{ x.setAttribute('aria-selected',String(x===t)); $(x.getAttribute('aria-controls')).hidden=x!==t; }); });
   $('dynamics').append(...DYNAMICS.map(([v,name])=>el('button',{class:'dyn','data-dyn':v,title:name,onclick:()=>setDynamic(v)},el('em',{},v),el('span',{},name))));
@@ -287,13 +326,14 @@ function init(){
   $('up').onclick=()=>move(selected,selected-1); $('down').onclick=()=>move(selected,selected+1);
   $('del').onclick=()=>{ const a=S.project.patterns; if(a.length<2||(isMeasure(cur())&&a.filter(isMeasure).length<2)) return; S.project.patterns.splice(selected,1); selected=Math.max(0,selected-1); changed(); };
   // waits, mid-song pickups, tempo changes
-  $('addWait').onclick=()=>insertAfter(waitItem()); $('addPickup').onclick=()=>insertAfter(pickupItem());
+  $('addWait').onclick=()=>insertAfter(waitItem()); $('addDance').onclick=()=>insertAfter(danceItem()); $('addPickup').onclick=()=>insertAfter(pickupItem());
   $('waitSec').onchange=e=>retimed(()=>cur().seconds=clamp(Math.round((Number(e.target.value)||2)*20)/20,.05,600));
   const midLen=()=>{ const size=Number($('midSize').value), n=clamp(Math.round(Number($('midCount').value))||1,1,Math.floor(15/size)); $('midCount').value=n;
     player.stop(); const c=cur(); c.units=n*size; c.slots=resizePickup(c.slots,c.units); changed(); };
   $('midCount').onchange=$('midSize').onchange=midLen;
   $('tempoOn').onchange=e=>retimed(()=>{ const i=selected; if(e.target.checked){ const s=tl.segs.find(x=>x.pattern===i); cur().bpm=s?s.bpm:S.project.bpm; } else delete cur().bpm; });
   $('tempoBpm').onchange=e=>retimed(()=>cur().bpm=clamp(Math.round(Number(e.target.value))||S.project.bpm,40,240));
+  $('ticksOn').onchange=e=>{ S.project.ticksOn=e.target.checked; changed(); if(player.status==='playing') player.reschedule(player.position()); };
   $('dynOn').onchange=e=>{ S.project.dynamicsOn=e.target.checked; changed(); if(player.status==='playing') player.reschedule(player.position()); };
   // clipart
   let corner='tr';

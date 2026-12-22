@@ -25,7 +25,9 @@ Commit both your changes and the new `docs/index.html`. Do not edit `docs/index.
 | `src/export.js` | Video file export |
 | `src/themes.js` | Color choices and presets |
 | `src/art.js` | Corner clipart |
+| `src/fonts.js` | Title font menu and uploaded fonts |
 
 ## Third-party pieces
-- Glacial Indifference font: SIL Open Font License 1.1
+- Built-in fonts: SIL Open Font License 1.1, notices in `docs/font-licenses.txt`
+- TAN Pearl, Brittany Signature, Riley, Alaya and Gloomy Sunday are not included; users add their own licensed files in the app
 - Mediabunny and @mediabunny/aac-encoder: see the license files in `node_modules` after `npm install`

@@ -14,6 +14,8 @@ export const uid = () => 'p'+Date.now().toString(36)+Math.random().toString(36).
 export const newPattern = (slots=['quarter','quarter','quarter','quarter'],repeats=4,dynamic=null) => ({id:uid(),slots:[...slots],repeats,dynamic,blank:false});
 export const blankPattern = () => ({id:uid(),slots:[],repeats:1,dynamic:null,blank:true});
 export const waitItem = () => ({id:uid(),kind:'wait',seconds:2,slots:[],repeats:1,dynamic:null});
+export const danceItem = () => ({id:uid(),kind:'dance',seconds:16,slots:[],repeats:1,dynamic:null});
+export const isPause = k => k==='wait'||k==='dance'; // timed breaks with no rhythm
 export const pickupItem = () => ({id:uid(),kind:'pickup',units:4,slots:['quarter'],repeats:1,dynamic:null});
 export const kindOf = it => it.kind || (it.blank?'blank':'rhythm');
 export const isMeasure = it => kindOf(it)==='rhythm' || kindOf(it)==='blank';
@@ -60,7 +62,7 @@ export function startsOn(units){ const pos=16-units, b=Math.floor(pos/4)+1; retu
 export function buildTimeline(project){
   const {patterns,pickup}=project, segs=[], events=[]; let t=project.delay, bpm=project.bpm, measure=0;
   const add=(seg,beats,slots,dynamic)=>{
-    const spb=60/bpm, s={...seg,t0:t,beats,bpm,dur:seg.kind==='wait'?seg.dur:beats*spb}; segs.push(s);
+    const spb=60/bpm, s={...seg,t0:t,beats,bpm,dur:seg.dur??beats*spb}; segs.push(s);
     let at=t;
     slots.forEach((type,slot)=>{ const y=SYMBOLS[type], len=y.units/4*spb;
       for(let n=0;n<y.notes;n++) events.push({seg:segs.length-1,slot,note:n,time:at+n*len/y.notes,len:len/y.notes,sounds:!y.rest,dynamic:(project.dynamicsOn!==false&&dynamic)||'mf'});
@@ -71,7 +73,7 @@ export function buildTimeline(project){
   patterns.forEach((p,i)=>{
     if(i>0&&p.bpm) bpm=p.bpm; // a tempo change lasts until the next one
     const kind=kindOf(p);
-    if(kind==='wait') add({kind,pattern:i,repeat:0,dur:p.seconds},0,[],null);
+    if(isPause(kind)) add({kind,pattern:i,repeat:0,dur:p.seconds},0,[],null);
     else if(kind==='pickup') add({kind,pattern:i,repeat:0},p.units/4,p.slots,p.dynamic);
     else for(let r=0;r<p.repeats;r++) for(let bar=0;bar<barsOf(p);bar++){ const line=lineOf(p,bar); add({kind:'measure',pattern:i,repeat:r,bar,number:++measure},4,p.blank?[]:line.slots,line.dynamic); }
   });

@@ -13,7 +13,7 @@ export async function exportVideo({snapshot,song,volume,from,height,onProgress,s
   if(!await canEncodeVideo('avc',{width,height})){ format='webm'; vcodec='vp9'; acodec='opus'; if(!await canEncodeVideo('vp9',{width,height})) throw new Error('This browser cannot encode video. Please use Chrome or Edge.'); }
   if(acodec==='aac' && !await canEncodeAudio('aac') && !aacRegistered){ registerAacEncoder(); aacRegistered=true; }
   if(!await canEncodeAudio(acodec)) throw new Error('This browser cannot encode the sound track, so no file was made. Please use Chrome or Edge.');
-  const mix=await mixDown({song,tl,volume});
+  const mix=await mixDown({song,tl,volume,ticks:snapshot.project.ticksOn!==false});
   const canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height;
   const c=canvas.getContext('2d',{alpha:false});
   const out=new Output({format:format==='mp4'?new Mp4OutputFormat({fastStart:'in-memory'}):new WebMOutputFormat(),target:new BufferTarget()});

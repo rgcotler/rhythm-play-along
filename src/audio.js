@@ -41,10 +41,10 @@ export class Player{
   reschedule(from){ this.stopTaps(); this.from=from; }
   tick(){
     if(this.status!=='playing') return;
-    const now=this.position(), {tl}=this.get();
+    const now=this.position(), {tl,project}=this.get();
     if(now>=this.end()){ this.halt(); this.status='stopped'; this.pos=this.end(); this.onEnd(); return; }
     const until=now+.3;
-    for(const e of tl.events){ const t=e.time; if(!e.sounds||t<this.from-1e-6||t>=until) continue;
+    for(const e of tl.events){ const t=e.time; if(project.ticksOn===false||!e.sounds||t<this.from-1e-6||t>=until) continue;
       const s=this.ctx.createBufferSource(),g=this.ctx.createGain(); s.buffer=this.tap; g.gain.value=gainFor(e.dynamic); s.connect(g); g.connect(this.ctx.destination); s.start(this.anchorCtx+t-this.anchorPos); this.nodes.push(s); s.onended=()=>{this.nodes=this.nodes.filter(x=>x!==s);}; }
     this.from=Math.max(this.from,until);
   }
@@ -69,10 +69,10 @@ export class Player{
   async previewSong(){ await this.ensure(); this.stop(); this.songSource(this.ctx.currentTime,0); this.previewing=true; }
   pausePreview(){ if(this.previewing){ this.stopSong(); this.previewing=false; } }
 }
-export async function mixDown({song,tl,volume}){
+export async function mixDown({song,tl,volume,ticks=true}){
   const sr=48000, dur=tl.end, o=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
   if(song){ const s=o.createBufferSource(),g=o.createGain(); s.buffer=song; s.loop=true; g.gain.value=volume; s.connect(g); g.connect(o.destination); s.start(0); }
   const tap=makeTap(o);
-  for(const e of tl.events){ const t=e.time; if(!e.sounds||t>=dur) continue; const s=o.createBufferSource(),g=o.createGain(); s.buffer=tap; g.gain.value=gainFor(e.dynamic); s.connect(g); g.connect(o.destination); s.start(t); }
+  for(const e of ticks?tl.events:[]){ const t=e.time; if(!e.sounds||t>=dur) continue; const s=o.createBufferSource(),g=o.createGain(); s.buffer=tap; g.gain.value=gainFor(e.dynamic); s.connect(g); g.connect(o.destination); s.start(t); }
   return o.startRendering();
 }
